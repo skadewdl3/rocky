@@ -54,8 +54,9 @@ int main(int argc, char** argv) {
     add_pass(pm, lexer_pass);
     add_pass(pm, parser_pass);
     add_pass(pm, sema_declare_pass);
-    add_pass(pm, typeinfer_pass);
     add_pass(pm, sema_check_pass);
+    add_pass(pm, typeinfer_pass);
+    
   
 
     hashmap_set(pm->context, ROCKY_CONTEXT_CLI_OPTIONS, &options);

@@ -15,7 +15,7 @@ void typeinfer_pass(PassManager *pm) {
     Stmt *ast = hashmap_get(pm->context, ROCKY_CONTEXT_AST);
     Sema *sema = hashmap_get(pm->context, ROCKY_CONTEXT_SEMA);
 
-    if (!ast || !sema) return;
+    if (!ast || !sema || sema->errors > 0) return; //added a guard
 
     TypeInfer typeinfer;
     typeinfer_init(&typeinfer, &sema->table, &pm->arena);

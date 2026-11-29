@@ -99,9 +99,20 @@ static void check_stmt(Sema *sema, Stmt *stmt) {
             break;
         }
 
-        case STMT_DECLARATION:
+        case STMT_DECLARATION: {
             check_expr(sema, stmt->defi.declaration_stmt.expr);
+
+            Token name = stmt->defi.declaration_stmt.name;
+
+            if (!declare_symbol(&sema->table,
+                        name.start,
+                        name.length,
+                        stmt->defi.declaration_stmt.type)) {
+                        sema->errors++;
+                    }
+
             break;
+        }
 
         case STMT_EXPR:
             check_expr(sema, stmt->defi.expr_stmt.expr);
@@ -137,11 +148,27 @@ static void check_stmt(Sema *sema, Stmt *stmt) {
             end_scope(&sema->table);
             break;
 
-        case STMT_FUNC:
+        case STMT_FUNC: {
             begin_scope(&sema->table);
-            check_stmt(sema, stmt->defi.func_stmt.body);
-            end_scope(&sema->table);
-            break;
+
+            Param *param = stmt->defi.func_stmt.params;
+
+            while (param != NULL) {
+                if (!declare_symbol(&sema->table,
+                            param->name.start,
+                            param->name.length,
+                            param->type)) {
+                    sema->errors++;
+            }
+
+            param = param->next;
+        }
+
+        check_stmt(sema, stmt->defi.func_stmt.body);
+
+        end_scope(&sema->table);
+        break;
+    }
 
         case STMT_BREAK:
         case STMT_CONTINUE:

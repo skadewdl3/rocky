@@ -1,0 +1,14 @@
+// RUN: %rocky %s
+
+fn main(): int {
+    var x = 10;
+
+    {
+        var x = 20;
+        var y = x;
+    }
+
+    var z = x;
+
+    return z;
+}

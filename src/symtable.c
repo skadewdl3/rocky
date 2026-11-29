@@ -20,7 +20,7 @@ static uint32_t hash_string(const char* name, int length) {
 }
 
 // find an entry
-static Symbol* find_entry(Symbol* symbols, int capacity, const char* name, int length) {
+static Symbol* find_entry(Symbol* symbols, int capacity, const char* name, int length, int scope_depth) {
     uint32_t index = hash_string(name, length) % capacity;
     Symbol* tombstone = NULL;
 
@@ -38,7 +38,7 @@ static Symbol* find_entry(Symbol* symbols, int capacity, const char* name, int l
                     tombstone = entry;
             }
 
-        } else if (entry->length == length && memcmp(entry->name, name, length) == 0) {
+        } else if (entry->length == length && entry->scope_depth == scope_depth && memcmp(entry->name, name, length) == 0) {
             // entry found
             return entry;
         }
@@ -64,11 +64,16 @@ void begin_scope(SymbolTable* table) {
 }
 
 void end_scope(SymbolTable* table) {
+    if (table->current_depth == 0) {
+        return;
+    }
+
     for (int i = 0; i < table->capacity; i++) {
         Symbol* entry = &table->symbols[i];
         if (entry->name != NULL && entry->scope_depth == table->current_depth) {
             entry->name = NULL;
             entry->is_tombstone = true;
+            table->count--;
         }
     }
     table->current_depth--;
@@ -94,12 +99,13 @@ static void adjust_capacity(SymbolTable* table, int capacity) {
         if (entry->name == NULL || entry->is_tombstone)
             continue;
 
-        Symbol* dest = find_entry(entries, capacity, entry->name, entry->length);
+        Symbol* dest = find_entry(entries, capacity, entry->name, entry->length, entry->scope_depth);
         dest->name = entry->name;
         dest->length = entry->length;
         dest->type = entry->type;
         dest->scope_depth = entry->scope_depth;
         dest->is_function = entry->is_function; // placeholder
+        dest->is_tombstone = false;
 
         table->count++;
     }
@@ -117,16 +123,15 @@ bool declare_symbol(SymbolTable* table, const char* name, int length, TypeExpr* 
         adjust_capacity(table, capacity);
     }
 
-    Symbol* entry = find_entry(table->symbols, table->capacity, name, length);
+    Symbol* entry = find_entry(table->symbols, table->capacity, name, length, table->current_depth);
 
-    // check duplicate declaration
-    if (entry->name != NULL && entry->scope_depth == table->current_depth) {
+    // check duplicate declaration in same scope
+    if (entry->name != NULL) {
         fprintf(stderr, "error: variable '%.*s' already declared in this scope.", length, name);
         return false;
     }
 
-    bool is_new_key = entry->name == NULL && !entry->is_tombstone;
-    if (is_new_key)
+    if (!entry->is_tombstone)
         table->count++;
 
     entry->name = name;
@@ -134,6 +139,7 @@ bool declare_symbol(SymbolTable* table, const char* name, int length, TypeExpr* 
     entry->type = type;
     entry->scope_depth = table->current_depth;
     entry->is_function = false;
+    entry->is_tombstone = false;
 
     return true;
 }
@@ -143,11 +149,26 @@ Symbol* resolve_symbol(SymbolTable* table, const char* name, int length) {
     if (table->count == 0)
         return NULL;
 
-    Symbol* entry = find_entry(table->symbols, table->capacity, name, length);
-    if (entry->name == NULL)
-        return NULL;
+    //select symbol with greatest scope depth
+    Symbol* most_scope_depth = NULL;
 
-    return entry;
+    for(int i=0; i<table->capacity; i++){
+        Symbol* entry = &table->symbols[i];
+
+        if(entry->name == NULL || entry->is_tombstone) continue;
+
+        if(entry->length != length || memcmp(entry->name, name, length) != 0) continue;
+
+        //ignore decls outside active scope
+        if(entry->scope_depth > table->current_depth) continue;
+
+        if(most_scope_depth == NULL || entry->scope_depth > most_scope_depth->scope_depth){
+            most_scope_depth = entry;
+        }
+
+    }
+
+    return most_scope_depth;
 }
 
 void dump_symbol_table(SymbolTable* table) {
@@ -168,7 +189,7 @@ void dump_symbol_table(SymbolTable* table) {
                 default: break;
                 }
             }
-            printf("Variable: %.*s: %s\n", entry->length, entry->name, type_str);
+            printf("Variable: %.*s: %s (scope: %d)\n", entry->length, entry->name, type_str, entry->scope_depth);
         }
     }
 }

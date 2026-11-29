@@ -1,0 +1,13 @@
+// RUN: not %rocky %s 2>&1 | FileCheck %s --implicit-check-not="parse error"
+
+fn first(): int {
+    int hidden = 1;
+    return hidden;
+}
+
+fn second(): int {
+    return hidden;
+    // CHECK: error: variable 'hidden'
+}
+
+// CHECK: error(s) found

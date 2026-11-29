@@ -1,0 +1,12 @@
+// RUN: not %rocky %s 2>&1 | FileCheck %s
+
+fn main(): int {
+    {
+        var x = 10;
+    }
+
+    return x;
+}
+
+// CHECK: error: variable 'x' used before declaration
+// CHECK: 1 error(s) found

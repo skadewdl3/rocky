@@ -5,7 +5,7 @@
 #include <rocky/parser/type/typeinfer.h>
 #include <stdio.h>
 
-
+static void typeinfer_declaration(TypeInfer *typeinfer, Stmt *stmt);
 static TypeKind typeinfer_expr(TypeInfer *typeinfer, Expr *expr);
 static void typeinfer_stmt(TypeInfer *typeinfer, Stmt *stmt);
 static void typeinfer_stmt_list(TypeInfer *typeinfer, Stmt *stmt);
@@ -99,7 +99,12 @@ static TypeKind typeinfer_expr(TypeInfer *typeinfer, Expr *expr) {
 
         case EXPR_IDENT: {
             Symbol *sym = resolve_symbol(typeinfer->table, expr->as.ident.name, expr->as.ident.len);
-            if (sym == NULL) return TYPE_VOID;
+            if (sym == NULL){
+                fprintf(stderr, "error at line %d: variable '%.*s' used before declaration\n", expr->token.line, expr->as.ident.len, expr->as.ident.name);
+                typeinfer->errors++;
+                return TYPE_VOID;
+            }
+
             return typexpr_to_kind(sym->type);
         }
 
@@ -138,6 +143,55 @@ static TypeKind typeinfer_expr(TypeInfer *typeinfer, Expr *expr) {
 
 }
 
+static void typeinfer_declaration(TypeInfer *typeinfer, Stmt *stmt) {
+
+    if (stmt == NULL)
+        return;
+
+    Token name = stmt->defi.declaration_stmt.name;
+    TypeExpr* declared_type = stmt->defi.declaration_stmt.type;
+    Expr* initializer = stmt->defi.declaration_stmt.expr;
+
+    TypeKind inferred_kind = TYPE_VOID;
+
+    if (initializer != NULL) {
+        inferred_kind = typeinfer_expr(typeinfer, initializer);
+    }
+
+    if (declared_type != NULL) {
+
+        TypeKind declared_kind = typexpr_to_kind(declared_type);
+
+        (void)inferred_kind;
+        (void)declared_kind;
+
+    } else {
+
+        // Type inferred from the initializer
+        TypeExpr* type = arena_alloc(
+            typeinfer->arena,
+            sizeof(TypeExpr)
+        );
+
+        type->kind = TYPE_PRIMITIVE;
+        type->defi.primitive.primitive =
+            typekind_to_token(inferred_kind);
+
+        declared_type = type;
+        stmt->defi.declaration_stmt.type = type;
+    }
+
+    if (!declare_symbol(
+            typeinfer->table,
+            name.start,
+            name.length,
+            declared_type)) {
+
+        typeinfer->errors++;
+    }
+}
+
+
 //type unification func
 static TypeKind unify(TypeInfer *typeinfer, TypeKind a, TypeKind b, Token token){
     
@@ -162,22 +216,15 @@ static void typeinfer_stmt(TypeInfer *typeinfer, Stmt *stmt){
 
     switch (stmt->kind) {
     case STMT_DECLARATION:
-        if(stmt->defi.declaration_stmt.type == NULL){
-            TypeKind kind = typeinfer_expr(typeinfer, stmt->defi.declaration_stmt.expr);
-            //fprintf(stderr, "DEBUG: inferred %.*s = %d\n", stmt->defi.declaration_stmt.name.length, stmt->defi.declaration_stmt.name.start, kind);
-            TypeExpr *type = arena_alloc(typeinfer->arena, sizeof(TypeExpr));
-            type->kind = TYPE_PRIMITIVE;
-            type->defi.primitive.primitive = typekind_to_token(kind);
-            stmt->defi.declaration_stmt.type = type;
-
-            Symbol *sym = resolve_symbol(typeinfer->table, stmt->defi.declaration_stmt.name.start, stmt->defi.declaration_stmt.name.length);
-            if (sym != NULL) sym->type = type;
-            //fprintf(stderr, "DEBUG: sym = %p\n", (void*)sym);
-        }
+        typeinfer_declaration(typeinfer, stmt);
+        // printf("\n--- Symbol table after declaration ---\n"); //debug stuff
+        // dump_symbol_table(typeinfer->table);
         break;
 
     case STMT_BLOCK:
+        begin_scope(typeinfer->table);
         typeinfer_stmt_list(typeinfer, stmt->defi.block_stmt.body);
+        end_scope(typeinfer->table);
         break;
 
     case STMT_IF:
@@ -192,14 +239,33 @@ static void typeinfer_stmt(TypeInfer *typeinfer, Stmt *stmt){
         break;
 
     case STMT_FOR:
+        begin_scope(typeinfer->table);
         typeinfer_stmt(typeinfer, stmt->defi.for_stmt.declaration);
         typeinfer_expr(typeinfer, stmt->defi.for_stmt.cond);
         typeinfer_stmt(typeinfer, stmt->defi.for_stmt.body);
+        end_scope(typeinfer->table);
         break;
 
-    case STMT_FUNC:
+    case STMT_FUNC:{
+        //typeinfer_stmt(typeinfer, stmt->defi.func_stmt.body);
+
+        begin_scope(typeinfer->table);
+
+        Param *param = stmt->defi.func_stmt.params;
+
+        while (param != NULL) {
+
+            if (!declare_symbol(typeinfer->table,param->name.start, param->name.length,param->type)) {
+                typeinfer->errors++;
+        }
+
+        param = param->next;
+        }
+
         typeinfer_stmt(typeinfer, stmt->defi.func_stmt.body);
+        end_scope(typeinfer->table);
         break;
+    }
 
     case STMT_RETURN:
         typeinfer_expr(typeinfer, stmt->defi.return_stmt.value);

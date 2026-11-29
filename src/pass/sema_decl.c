@@ -79,21 +79,21 @@ static void declare_stmt(Sema *sema, Stmt *stmt) {
                 param = param->next;
             }
             declare_stmt(sema, stmt->defi.func_stmt.body);
-            //end_scope(&sema->table);
+            end_scope(&sema->table);
             break;
         }
 
         case STMT_BLOCK:
             begin_scope(&sema->table);
             declare_stmt_list(sema, stmt->defi.block_stmt.body);
-            //end_scope(&sema->table);
+            end_scope(&sema->table);
             break;
 
         case STMT_FOR:
             begin_scope(&sema->table);
             declare_stmt(sema, stmt->defi.for_stmt.declaration);
             declare_stmt(sema, stmt->defi.for_stmt.body);
-            //end_scope(&sema->table);
+            end_scope(&sema->table);
             break;
 
         case STMT_IF:
