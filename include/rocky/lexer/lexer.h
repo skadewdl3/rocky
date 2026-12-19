@@ -1,3 +1,8 @@
+/** @defgroup Lexer Lexical analysis
+ * @brief Turn source text into tokens for the parser.
+ * @{
+ */
+
 /**
  * @file lexer.h
  * @brief Scan Rocky source text and produce tokens.
