@@ -1,0 +1,3 @@
+/** @addtogroup Core Core */
+/** @addtogroup JIT JIT */
+/** @addtogroup Lexer Lexer */

@@ -1,47 +1,8 @@
 ---
 import Default from "../../layouts/Default.astro";
-import { micromark } from "micromark";
-import { gfm, gfmHtml } from "micromark-extension-gfm";
+import { renderDocsMarkdown } from "../../lib/render-docs";
 
 export const prerender = false;
-
-function textContent(html: string) {
-    return html
-        .replace(/<[^>]*>/g, "")
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&quot;/g, "\"")
-        .replace(/&#39;/g, "'");
-}
-
-function slugify(value: string) {
-    return value
-        .trim()
-        .toLowerCase()
-        .replace(/[`*~[\]()]/g, "")
-        .replace(/&amp;/g, "and")
-        .replace(/[^a-z0-9_ -]+/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "");
-}
-
-function addHeadingIds(html: string) {
-    const counts = new Map<string, number>();
-
-    return html.replace(
-        /<h([1-6])>(.*?)<\/h\1>/gs,
-        (_, level: string, content: string) => {
-            const baseSlug = slugify(textContent(content));
-            const count = counts.get(baseSlug) ?? 0;
-            counts.set(baseSlug, count + 1);
-            const id = count === 0 ? baseSlug : `${baseSlug}-${count}`;
-
-            return `<h${level} id="${id}">${content}</h${level}>`;
-        },
-    );
-}
 
 const doc = Astro.params.doc;
 const markdownUrl = new URL(`/docs/${doc}.md`, Astro.url);
@@ -52,12 +13,7 @@ if (!response.ok) {
 }
 
 const markdown = await response.text();
-const html = addHeadingIds(
-    micromark(markdown, {
-        extensions: [gfm()],
-        htmlExtensions: [gfmHtml()],
-    }),
-);
+const html = renderDocsMarkdown(markdown);
 const title = doc?.split("/").at(-1) ?? "Docs";
 ---
 
