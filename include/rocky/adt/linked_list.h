@@ -1,3 +1,7 @@
+/** @defgroup Core Compiler core
+ * @brief Shared compiler data structures and pipeline support.
+ */
+
 /**
  * @file linked_list.h
  * @brief Generic singly linked list (void * payloads).
