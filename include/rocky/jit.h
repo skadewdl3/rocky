@@ -1,3 +1,7 @@
+/** @defgroup JIT Just-in-time execution
+ * @brief Link caller-built LLVM modules and run their functions on the host.
+ */
+
 /**
  * @file jit.h
  * @brief Run LLVM modules with the host's native code engine.
