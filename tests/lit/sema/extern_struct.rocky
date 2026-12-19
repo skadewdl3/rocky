@@ -1,0 +1,28 @@
+// RUN: not %rocky %s 2>&1 | FileCheck %s
+// RUN: not %rocky -c 'extern struct Color { r: u8, g: u8 ' 2>&1 | FileCheck %s --check-prefix=SYNTAX
+
+extern fn make(): First;
+extern fn sink(value: Second);
+extern fn unknown(value: Missing*);
+extern struct First { value: u8 };
+extern struct Second { value: u8 };
+extern struct Empty {};
+extern struct Repeated { value: u8, value: u8 };
+extern struct Unsupported { name: string };
+extern struct First { value: u8 };
+
+fn invalid() {
+    var first: First = make();
+    sink(first);
+    first == first;
+}
+
+// CHECK: extern struct requires at least one field
+// CHECK: duplicate struct field 'value'
+// CHECK: extern struct fields require C-compatible types
+// CHECK: duplicate struct 'First'
+// CHECK: unknown type 'Missing'
+// CHECK: incompatible argument type (expected Second, got First)
+// CHECK: equality requires compatible values
+// CHECK: 7 error(s) found
+// SYNTAX: parse error{{.*}}expected }

@@ -6,6 +6,7 @@
 
 #include <inttypes.h>
 #include <rocky/debug.h>
+#include <rocky/parser/sema/type.h>
 #include <stdio.h>
 
 #ifdef _WIN32
@@ -28,8 +29,11 @@ static int use_color(void) {
 }
 #endif
 
-/** @copydoc token_type_str */
+/** @brief Returns the display name for a token kind. */
 const char* token_type_str(TokenKind type) {
+    TypeKind builtin = builtin_type_from_token(type);
+    if (builtin != TYPE_ERROR)
+        return datatype_str(builtin);
     switch (type) {
     /*  Literals  */
     case TOKEN_INT:
@@ -40,20 +44,14 @@ const char* token_type_str(TokenKind type) {
         return "STRING";
 
     /*  Identifiers  */
-    case TOKEN_TYPE_INT:
-        return "int";
-    case TOKEN_TYPE_FLOAT:
-        return "float";
-    case TOKEN_TYPE_STRING:
-        return "string";
-    case TOKEN_TYPE_BOOL:
-        return "bool";
-    case TOKEN_TYPE_SIZE_T:
-        return "size_t";
     case TOKEN_VAR:
         return "VAR";
+    case TOKEN_AS:
+        return "AS";
     case TOKEN_EXTERN:
         return "EXTERN";
+    case TOKEN_STRUCT:
+        return "STRUCT";
     case TOKEN_BREAK:
         return "BREAK";
     case TOKEN_CONTINUE:
@@ -144,6 +142,12 @@ const char* token_type_str(TokenKind type) {
         return "}";
     case TOKEN_COMMA:
         return ",";
+    case TOKEN_DOT:
+        return ".";
+    case TOKEN_LBRACKET:
+        return "[";
+    case TOKEN_RBRACKET:
+        return "]";
     case TOKEN_COLON:
         return ":";
     case TOKEN_SEMICOLON:
@@ -159,7 +163,7 @@ const char* token_type_str(TokenKind type) {
     }
 }
 
-/** @copydoc print_token */
+/** @brief Prints selected token details for compiler diagnostics. */
 void print_token(Token* token, TokenPrintFlags flags) {
     // Null guard
     if (!token) {
@@ -195,7 +199,7 @@ void print_token(Token* token, TokenPrintFlags flags) {
     printf("\n");
 }
 
-/** @copydoc unary_op_str */
+/** @brief Returns the source spelling or label for a unary operation. */
 const char* unary_op_str(UnaryOp op) {
     switch (op) {
     case UNOP_NEG:
@@ -204,28 +208,52 @@ const char* unary_op_str(UnaryOp op) {
         return "~";
     case UNOP_LOGICNOT:
         return "!";
+    case UNOP_ADDRESS:
+        return "address of";
+    case UNOP_DEREF:
+        return "dereference";
     default:
         return "?";
     }
 }
 
-/** @copydoc datatype_str */
+/** @brief Returns the source name for a type kind. */
 const char* datatype_str(TypeKind t) {
     switch (t) {
-    case TYPE_INT:
-        return "int";
-    case TYPE_FLOAT:
-        return "float";
+    case TYPE_I8:
+        return "i8";
+    case TYPE_I16:
+        return "i16";
+    case TYPE_I32:
+        return "i32";
+    case TYPE_I64:
+        return "i64";
+    case TYPE_U8:
+        return "u8";
+    case TYPE_U16:
+        return "u16";
+    case TYPE_U32:
+        return "u32";
+    case TYPE_U64:
+        return "u64";
+    case TYPE_USIZE:
+        return "usize";
+    case TYPE_F32:
+        return "f32";
+    case TYPE_F64:
+        return "f64";
     case TYPE_BOOL:
         return "bool";
     case TYPE_STRING:
         return "string";
-    case TYPE_SIZE_T:
-        return "size_t";
     case TYPE_VOID:
         return "void";
     case TYPE_POINTER:
         return "pointer";
+    case TYPE_RECORD:
+        return "struct";
+    case TYPE_ARRAY:
+        return "array";
     case TYPE_ERROR:
         return "<error>";
     default:
@@ -233,7 +261,7 @@ const char* datatype_str(TypeKind t) {
     }
 }
 
-/** @copydoc binary_op_str */
+/** @brief Returns the source spelling for a binary operation. */
 const char* binary_op_str(BinaryOp op) {
     switch (op) {
 
@@ -286,7 +314,7 @@ const char* binary_op_str(BinaryOp op) {
     }
 }
 
-/** @copydoc stmt_kind_str */
+/** @brief Returns a readable name for a statement kind. */
 const char* stmt_kind_str(StmtKind kind) {
     switch (kind) {
     case STMT_EXPR:
@@ -303,6 +331,8 @@ const char* stmt_kind_str(StmtKind kind) {
         return "block";
     case STMT_FUNC:
         return "function";
+    case STMT_STRUCT:
+        return "struct";
     case STMT_DECLARATION:
         return "declaration";
     case STMT_ASSIGN:
@@ -316,9 +346,10 @@ const char* stmt_kind_str(StmtKind kind) {
     }
 }
 
+/** Branch position used to draw one node in the AST tree view. */
 typedef struct TreeBranch {
-    const struct TreeBranch* parent;
-    bool last;
+    const struct TreeBranch* parent; /**< Parent branch in the tree walk. */
+    bool last;                       /**< True when this is the last child. */
 } TreeBranch;
 
 static void print_ancestors(const TreeBranch* branch) {
@@ -341,22 +372,17 @@ static void print_type_expr(const TypeExpr* type) {
         return;
     }
 
-    switch (type->kind) {
-    case TYPE_INT:
-    case TYPE_FLOAT:
-    case TYPE_BOOL:
-    case TYPE_STRING:
-    case TYPE_SIZE_T:
-    case TYPE_VOID:
-        printf("%s", datatype_str(type->kind));
-        break;
-    case TYPE_POINTER:
+    if (type->kind == TYPE_POINTER) {
         print_type_expr(type->defi.pointer.base);
         printf("*");
-        break;
-    default:
-        printf("?");
-        break;
+    } else if (type->kind == TYPE_ARRAY) {
+        putchar('[');
+        print_type_expr(type->defi.array.element);
+        printf("; %" PRIu64 "]", type->defi.array.length);
+    } else if (type->kind == TYPE_RECORD) {
+        printf("%.*s", (int)type->defi.record.name.length, type->defi.record.name.start);
+    } else {
+        printf("%s", datatype_str(type->kind));
     }
 }
 
@@ -364,7 +390,7 @@ static void print_expr(const Expr* expr, const TreeBranch* branch) {
     print_tree_prefix(branch);
     switch (expr->kind) {
     case EXPR_INT_LIT:
-        printf("%" PRId64 "\n", expr->as.ival);
+        printf("%s%" PRIu64 "\n", expr->as.integer.negative ? "-" : "", expr->as.integer.magnitude);
         break;
 
     case EXPR_FLOAT_LIT:
@@ -397,6 +423,33 @@ static void print_expr(const Expr* expr, const TreeBranch* branch) {
     case EXPR_CAST:
         printf("cast to %s\n", datatype_str(expr->as.cast.to));
         print_expr(expr->as.cast.operand, &(TreeBranch){branch, true});
+        break;
+
+    case EXPR_ARRAY:
+        puts("array");
+        for (const ExprList* item = expr->as.elements; item; item = item->next)
+            print_expr(item->expr, &(TreeBranch){branch, item->next == NULL});
+        break;
+
+    case EXPR_RECORD:
+        printf("struct literal %.*s\n", (int)expr->token.length, expr->token.start);
+        for (const FieldInit* field = expr->as.fields; field; field = field->next) {
+            TreeBranch field_branch = {branch, field->next == NULL};
+            print_tree_prefix(&field_branch);
+            printf("field %.*s\n", (int)field->name.length, field->name.start);
+            print_expr(field->value, &(TreeBranch){&field_branch, true});
+        }
+        break;
+
+    case EXPR_FIELD:
+        printf("field .%.*s\n", (int)expr->as.field.name.length, expr->as.field.name.start);
+        print_expr(expr->as.field.base, &(TreeBranch){branch, true});
+        break;
+
+    case EXPR_INDEX:
+        puts("index");
+        print_expr(expr->as.subscript.base, &(TreeBranch){branch, false});
+        print_expr(expr->as.subscript.index, &(TreeBranch){branch, true});
         break;
 
     case EXPR_CALL: {
@@ -464,6 +517,19 @@ static void print_stmt_node(const Stmt* stmt, const TreeBranch* branch) {
         break;
     }
 
+    case STMT_STRUCT: {
+        const Token* name = &stmt->defi.record_stmt.name;
+        printf("%sstruct %.*s\n", stmt->defi.record_stmt.external ? "extern " : "",
+               (int)name->length, name->start);
+        for (const Param* field = stmt->defi.record_stmt.fields; field; field = field->next) {
+            print_tree_prefix(&(TreeBranch){branch, field->next == NULL});
+            printf("%.*s: ", (int)field->name.length, field->name.start);
+            print_type_expr(field->type);
+            putchar('\n');
+        }
+        break;
+    }
+
     case STMT_FUNC: {
         if (!stmt->defi.func_stmt.body)
             printf("extern ");
@@ -495,11 +561,19 @@ static void print_stmt_node(const Stmt* stmt, const TreeBranch* branch) {
         print_expr(stmt->defi.declaration_stmt.expr, &(TreeBranch){branch, 1});
         break;
 
-    case STMT_ASSIGN:
-        printf("%s %.*s\n", stmt_kind_str(stmt->kind),
-               (int)stmt->defi.assign_stmt.name.length, stmt->defi.assign_stmt.name.start);
-        print_expr(stmt->defi.assign_stmt.value, &(TreeBranch){branch, 1});
+    case STMT_ASSIGN: {
+        const Expr* target = stmt->defi.assign_stmt.target;
+        printf("assignment");
+        if (target->kind == EXPR_IDENT)
+            printf(" %.*s", (int)target->token.length, target->token.start);
+        if (stmt->defi.assign_stmt.op != TOKEN_EQUAL)
+            printf(" %.*s", (int)stmt->token.length, stmt->token.start);
+        putchar('\n');
+        if (target->kind != EXPR_IDENT)
+            print_expr(target, &(TreeBranch){branch, false});
+        print_expr(stmt->defi.assign_stmt.value, &(TreeBranch){branch, true});
         break;
+    }
 
     case STMT_CONTINUE:
     case STMT_BREAK:

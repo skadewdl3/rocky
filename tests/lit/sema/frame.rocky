@@ -1,7 +1,7 @@
 // RUN: %rocky --dump-ast "%pong" | FileCheck %s
 
 // CHECK: extern function PongOpen
-// CHECK: declaration x: int
+// CHECK: declaration x: i32
 // CHECK: call PongOpen
 // CHECK: "Rocky Pong"
 // CHECK: call WindowShouldClose

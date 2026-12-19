@@ -1,6 +1,6 @@
 // RUN: not %rocky %s 2>&1 | FileCheck %s
 
-fn main(): int {
+fn main(): i32 {
     var a = b;
     var b = 10;
     return a;

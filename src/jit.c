@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Maximum length of an automatically generated module name. */
 #define MODULE_NAME_MAX 256
 
 static void jit_verify_module_mutable(JITContext* ctx) {
@@ -37,7 +38,7 @@ void jit_error_report(void* ctx, LLVMErrorRef err) {
     printf("JIT Error Report: %s\n", LLVMGetErrorMessage(err));
 }
 
-/** @copydoc jit_init */
+/** @brief Creates LLVM and ORC state for native code execution. */
 void jit_init(JITContext* ctx) {
     memset(ctx, 0, sizeof(JITContext));
 
@@ -67,7 +68,7 @@ void jit_init(JITContext* ctx) {
     ctx->should_create_module = true;
 }
 
-/** @copydoc jit_add_dummy_functions */
+/** @brief Adds the example print functions to the current module. */
 void jit_add_dummy_functions(JITContext* ctx) {
     jit_verify_module_mutable(ctx);
     LLVMModuleRef module = ctx->current_module.handle;
@@ -98,20 +99,20 @@ void jit_add_dummy_functions(JITContext* ctx) {
     LLVMDisposeBuilder(builder);
 }
 
-/** @copydoc jit_bake */
+/** @brief Submits the current module and prepares the next module. */
 void jit_bake(JITContext* ctx) {
     LLVMOrcLLJITAddLLVMIRModule(ctx->jit, ctx->jit_dylib, ctx->current_module.threadsafe_handle);
     ctx->should_create_module = true;
 }
 
-/** @copydoc jit_lookup_function */
+/** @brief Looks up a function in the compiled JIT modules. */
 VoidFunc* jit_lookup_function(JITContext* ctx, char* function_name) {
     LLVMOrcJITTargetAddress ret = 0;
     LLVMOrcLLJITLookup(ctx->jit, &ret, function_name);
     return (VoidFunc*)ret;
 }
 
-/** @copydoc jit_free */
+/** @brief Releases the ORC engine and its thread-safe context. */
 void jit_free(JITContext* ctx) {
     LLVMOrcDisposeLLJIT(ctx->jit);
     LLVMOrcDisposeThreadSafeContext(ctx->orc_threadsafe_ctx);

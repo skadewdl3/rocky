@@ -8,12 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Internal parser state and the option definitions it owns. */
 struct RockyCliParser {
-    RockyCliOptions* values;
-    struct argparse_option* options;
-    size_t option_count;
-    size_t option_capacity;
-    int help_requested;
+    RockyCliOptions* values;            /**< Caller-owned destination for parsed values. */
+    struct argparse_option* options;    /**< Copied option definitions. */
+    size_t option_count;                /**< Number of registered options. */
+    size_t option_capacity;             /**< Allocated option slots. */
+    int help_requested;                 /**< Non-zero when -h or --help was used. */
 };
 
 static const char* const ROCKY_CLI_USAGES[] = {

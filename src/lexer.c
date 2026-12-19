@@ -173,9 +173,6 @@ static TokenKind identifier_type(Lexer* lexer) {
         const char* name;
         TokenKind kind;
     } keywords[] = {
-        {"int", TOKEN_TYPE_INT},
-        {"float", TOKEN_TYPE_FLOAT},
-        {"size_t", TOKEN_TYPE_SIZE_T},
         {"i8", TOKEN_TYPE_I8},
         {"i16", TOKEN_TYPE_I16},
         {"i32", TOKEN_TYPE_I32},
