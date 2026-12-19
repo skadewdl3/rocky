@@ -91,6 +91,18 @@ void test_arena_free(void) {
     TEST_ASSERT_EQUAL(0, arena.cap);
 }
 
+static void test_growth_keeps_previous_addresses(void) {
+    Arena arena;
+    arena_init(&arena, 16);
+    int* old = arena_alloc(&arena, sizeof(*old));
+    *old = 12;
+    int* next = arena_alloc(&arena, 16);
+    *next = 34;
+    TEST_ASSERT_EQUAL_INT(12, *old);
+    TEST_ASSERT_EQUAL_INT(34, *next);
+    arena_free(&arena);
+}
+
 /** @brief Test runner entry point. */
 int main(void) {
     UNITY_BEGIN();
@@ -99,5 +111,6 @@ int main(void) {
     RUN_TEST(test_arena_alignment);
     RUN_TEST(test_arena_multiple_allocs);
     RUN_TEST(test_arena_free);
+    RUN_TEST(test_growth_keeps_previous_addresses);
     return UNITY_END();
 }

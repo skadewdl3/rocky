@@ -7,7 +7,6 @@ typedef struct Parser Parser;
 
 typedef struct Param Param;
 typedef struct Stmt Stmt;
-typedef struct TypeExpr TypeExpr;
 
 typedef struct Param {
     Token name;
@@ -34,20 +33,12 @@ typedef struct Stmt {
     Token token;
     struct Stmt* next;
     union {
-        // There's probably a better way to do this, but adding a stub for now
-        struct {
-            int stub;
-        } continue_stmt;
         struct {
             TypeExpr* type;
             Token name;
             Expr* expr;
         } declaration_stmt;
 
-        // There's probably a better way to do this, but adding a stub for now
-        struct {
-            int stub;
-        } break_stmt;
         struct {
             Expr* expr;
         } expr_stmt;
@@ -67,10 +58,6 @@ typedef struct Stmt {
             Stmt* body;
         } for_stmt;
         struct {
-            Token name;
-            Expr* value;
-        } decl_stmt;
-        struct {
             Expr* value;
         } return_stmt;
         struct {
@@ -84,6 +71,7 @@ typedef struct Stmt {
         } func_stmt;
         struct {
             Token name;
+            const Token* binding;
             Expr* value;
         } assign_stmt;
     } defi;
@@ -92,20 +80,11 @@ typedef struct Stmt {
 struct TypeExpr {
     TypeKind kind;
 
-    union {
+    struct {
         struct {
             TypeExpr* base;
         } pointer;
-
-        struct {
-            Param* params;
-            TypeExpr* return_type;
-        } function;
     } defi;
 };
-
-Param* alloc_param(Parser* p, Token name, TypeExpr* type);
-Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok);
-TypeExpr* alloc_type_expr(Parser* p, TypeKind kind);
 
 #endif

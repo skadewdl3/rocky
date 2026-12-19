@@ -1,0 +1,52 @@
+// RUN: not %rocky %s 2>&1 | FileCheck %s
+
+fn draw() {}
+fn score(n: int): int { return n; }
+fn invalid() {
+    var self = self;
+    var wrong: int = 1.5;
+    var bad = 1 + true;
+    var empty = draw();
+    var same = draw() == draw();
+    var name = score;
+    score = 1;
+    score();
+    score(false);
+    var n = 1;
+    n();
+    n = false;
+    var n = 2;
+    if (false) var hidden = 2;
+    hidden = 3;
+    break;
+    continue;
+    return 1;
+}
+fn missing(b: bool): int { if (b) return 1; }
+fn bare(): int { return; }
+fn duplicate(n: int) { int n = 0; }
+fn condition() { if (1.5) {} }
+fn cast() { int("text"); }
+
+// CHECK: variable 'self' used before declaration
+// CHECK: cannot initialize
+// CHECK: numeric operands
+// CHECK: void
+// CHECK: equality
+// CHECK: function 'score'
+// CHECK: cannot assign to function
+// CHECK: expects 1 argument(s), got 0
+// CHECK: argument type
+// CHECK: not callable
+// CHECK: cannot assign
+// CHECK: already declared
+// CHECK: variable 'hidden'
+// CHECK: break outside
+// CHECK: continue outside
+// CHECK: void function
+// CHECK: missing return
+// CHECK: return requires
+// CHECK: already declared
+// CHECK: condition requires bool or integer
+// CHECK: invalid cast
+// CHECK: 21 error(s) found

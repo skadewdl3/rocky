@@ -6,7 +6,6 @@
 
 #include <inttypes.h>
 #include <rocky/debug.h>
-#include <stdarg.h>
 #include <stdio.h>
 
 #ifdef _WIN32
@@ -29,22 +28,6 @@ static int use_color(void) {
 }
 #endif
 
-void debug_type_error(const Token* token, const char* format, ...) {
-    va_list args;
-
-    if (token != NULL) {
-        fprintf(stderr, "type error at line %d col %d: ", token->line, token->column);
-    } else {
-        fprintf(stderr, "type error: ");
-    }
-
-    va_start(args, format);
-    vfprintf(stderr, format, args);
-    va_end(args);
-
-    fputc('\n', stderr);
-}
-
 /** @copydoc token_type_str */
 const char* token_type_str(TokenKind type) {
     switch (type) {
@@ -55,12 +38,36 @@ const char* token_type_str(TokenKind type) {
         return "FLOAT";
     case TOKEN_STRING:
         return "STRING";
-    case TOKEN_BOOL:
-        return "BOOL";
-    case TOKEN_SIZE_T:
-        return "SIZE_T";
 
     /*  Identifiers  */
+    case TOKEN_TYPE_INT:
+        return "int";
+    case TOKEN_TYPE_FLOAT:
+        return "float";
+    case TOKEN_TYPE_STRING:
+        return "string";
+    case TOKEN_TYPE_BOOL:
+        return "bool";
+    case TOKEN_TYPE_SIZE_T:
+        return "size_t";
+    case TOKEN_VAR:
+        return "VAR";
+    case TOKEN_EXTERN:
+        return "EXTERN";
+    case TOKEN_BREAK:
+        return "BREAK";
+    case TOKEN_CONTINUE:
+        return "CONTINUE";
+    case TOKEN_TRUE:
+        return "TRUE";
+    case TOKEN_FALSE:
+        return "FALSE";
+    case TOKEN_CARET:
+        return "CARET";
+    case TOKEN_BANG:
+        return "BANG";
+    case TOKEN_ERROR:
+        return "ERROR";
     case TOKEN_IDENTIFIER:
         return "IDENTIFIER";
 
@@ -217,6 +224,10 @@ const char* datatype_str(TypeKind t) {
         return "size_t";
     case TYPE_VOID:
         return "void";
+    case TYPE_POINTER:
+        return "pointer";
+    case TYPE_ERROR:
+        return "<error>";
     default:
         return "?";
     }
@@ -305,18 +316,28 @@ const char* stmt_kind_str(StmtKind kind) {
     }
 }
 
-static void print_tree_prefix(int depth, int is_last, int sibling) {
-    for (int i = 0; i < depth - 1; i++) {
-        printf((sibling & (1 << i)) ? "    " : "│   ");
-    }
+typedef struct TreeBranch {
+    const struct TreeBranch* parent;
+    bool last;
+} TreeBranch;
 
-    if (depth > 0)
-        printf(is_last ? "└── " : "├── ");
+static void print_ancestors(const TreeBranch* branch) {
+    if (!branch)
+        return;
+    print_ancestors(branch->parent);
+    printf("%s", branch->last ? "    " : "│   ");
+}
+
+static void print_tree_prefix(const TreeBranch* branch) {
+    if (branch) {
+        print_ancestors(branch->parent);
+        printf("%s", branch->last ? "└── " : "├── ");
+    }
 }
 
 static void print_type_expr(const TypeExpr* type) {
     if (!type) {
-        printf("void");
+        printf("inferred");
         return;
     }
 
@@ -333,50 +354,14 @@ static void print_type_expr(const TypeExpr* type) {
         print_type_expr(type->defi.pointer.base);
         printf("*");
         break;
-    case TYPE_FUNCTION: {
-        printf("fn(");
-        for (const Param* param = type->defi.function.params; param; param = param->next) {
-            print_type_expr(param->type);
-            if (param->next)
-                printf(", ");
-        }
-        printf("): ");
-        print_type_expr(type->defi.function.return_type);
-        break;
-    }
     default:
         printf("?");
         break;
     }
 }
 
-/** @brief Recursively prints a list of child expressions in tree form. */
-void print_children(const Expr** children, int count, int depth, int sibling) {
-    for (int i = 0; i < count; i++) {
-        int is_last = (i == count - 1);
-        int new_mask = sibling | (is_last << depth);
-        print_expr(children[i], depth + 1, is_last, new_mask);
-    }
-}
-
-/** @copydoc print_expr */
-void print_expr(const Expr* expr, int depth, int is_last, int sibling) {
-    // Null guard
-    if (!expr) {
-        printf("[NULL EXPR]\n");
-        return;
-    }
-
-    /*
-     * Print indentation for all ancestor levels.
-     *
-     * Uses sibling bitmask to decide whether to print:
-     *  - "│   " if there are further siblings at that level
-     *  - "    " if this branch has ended at that level
-     */
-
-    print_tree_prefix(depth, is_last, sibling);
-
+static void print_expr(const Expr* expr, const TreeBranch* branch) {
+    print_tree_prefix(branch);
     switch (expr->kind) {
     case EXPR_INT_LIT:
         printf("%" PRId64 "\n", expr->as.ival);
@@ -395,86 +380,93 @@ void print_expr(const Expr* expr, int depth, int is_last, int sibling) {
         break;
 
     case EXPR_IDENT:
-        printf("%.*s\n", expr->as.ident.len, expr->as.ident.name);
+        printf("%.*s\n", (int)expr->token.length, expr->token.start);
         break;
 
     case EXPR_UNARY:
         printf("%s\n", unary_op_str(expr->as.unary.op));
-        print_expr(expr->as.unary.operand, depth + 1, 1, sibling | (1 << depth));
+        print_expr(expr->as.unary.operand, &(TreeBranch){branch, true});
         break;
 
     case EXPR_BINARY:
         printf("%s\n", binary_op_str(expr->as.binary.op));
-        const Expr* children[] = {expr->as.binary.lhs, expr->as.binary.rhs};
-        print_children(children, 2, depth, sibling);
+        print_expr(expr->as.binary.lhs, &(TreeBranch){branch, false});
+        print_expr(expr->as.binary.rhs, &(TreeBranch){branch, true});
         break;
 
     case EXPR_CAST:
-        printf("%s\n", datatype_str(expr->as.cast.to));
-        print_expr(expr->as.cast.operand, depth + 1, 1, sibling | (1 << depth));
+        printf("cast to %s\n", datatype_str(expr->as.cast.to));
+        print_expr(expr->as.cast.operand, &(TreeBranch){branch, true});
         break;
 
+    case EXPR_CALL: {
+        const Expr* callee = expr->as.call.callee;
+        if (callee->kind == EXPR_IDENT) {
+            printf("call %.*s\n", (int)callee->token.length, callee->token.start);
+        } else {
+            puts("call");
+            print_expr(callee, &(TreeBranch){branch, expr->as.call.args == NULL});
+        }
+        for (const ExprList* arg = expr->as.call.args; arg; arg = arg->next)
+            print_expr(arg->expr, &(TreeBranch){branch, arg->next == NULL});
+        break;
+    }
     default:
         printf("invalid expression\n");
         break;
     }
 }
 
-static void print_stmt_child(const Stmt* stmt, int depth, int is_last, int sibling) {
-    print_stmt(stmt, depth + 1, is_last, sibling | (is_last << depth));
-}
-
-static void print_expr_child(const Expr* expr, int depth, int is_last, int sibling) {
-    print_expr(expr, depth + 1, is_last, sibling | (is_last << depth));
-}
-
-static void print_stmt_node(const Stmt* stmt, int depth, int is_last, int sibling) {
-    print_tree_prefix(depth, is_last, sibling);
+static void print_stmt_node(const Stmt* stmt, const TreeBranch* branch) {
+    print_tree_prefix(branch);
 
     switch (stmt->kind) {
     case STMT_EXPR:
         printf("%s\n", stmt_kind_str(stmt->kind));
         if (stmt->defi.expr_stmt.expr)
-            print_expr_child(stmt->defi.expr_stmt.expr, depth, 1, sibling);
+            print_expr(stmt->defi.expr_stmt.expr, &(TreeBranch){branch, 1});
         break;
 
     case STMT_IF: {
         printf("%s\n", stmt_kind_str(stmt->kind));
         int has_else = stmt->defi.if_stmt.else_body != NULL;
-        print_expr_child(stmt->defi.if_stmt.cond, depth, 0, sibling);
-        print_stmt_child(stmt->defi.if_stmt.body, depth, !has_else, sibling);
+        print_expr(stmt->defi.if_stmt.cond, &(TreeBranch){branch, 0});
+        print_stmt_node(stmt->defi.if_stmt.body, &(TreeBranch){branch, !has_else});
         if (has_else)
-            print_stmt_child(stmt->defi.if_stmt.else_body, depth, 1, sibling);
+            print_stmt_node(stmt->defi.if_stmt.else_body, &(TreeBranch){branch, 1});
         break;
     }
 
     case STMT_WHILE:
         printf("%s\n", stmt_kind_str(stmt->kind));
-        print_expr_child(stmt->defi.while_stmt.cond, depth, 0, sibling);
-        print_stmt_child(stmt->defi.while_stmt.body, depth, 1, sibling);
+        print_expr(stmt->defi.while_stmt.cond, &(TreeBranch){branch, 0});
+        print_stmt_node(stmt->defi.while_stmt.body, &(TreeBranch){branch, 1});
         break;
 
     case STMT_RETURN:
         printf("%s\n", stmt_kind_str(stmt->kind));
-        print_expr_child(stmt->defi.return_stmt.value, depth, 1, sibling);
+        if (stmt->defi.return_stmt.value)
+            print_expr(stmt->defi.return_stmt.value, &(TreeBranch){branch, true});
         break;
 
     case STMT_FOR:
         printf("%s\n", stmt_kind_str(stmt->kind));
-        print_stmt_child(stmt->defi.for_stmt.declaration, depth, 0, sibling);
-        print_expr_child(stmt->defi.for_stmt.cond, depth, 0, sibling);
-        print_stmt_child(stmt->defi.for_stmt.update, depth, 0, sibling);
-        print_stmt_child(stmt->defi.for_stmt.body, depth, 1, sibling);
+        print_stmt_node(stmt->defi.for_stmt.declaration, &(TreeBranch){branch, 0});
+        print_expr(stmt->defi.for_stmt.cond, &(TreeBranch){branch, 0});
+        print_stmt_node(stmt->defi.for_stmt.update, &(TreeBranch){branch, 0});
+        print_stmt_node(stmt->defi.for_stmt.body, &(TreeBranch){branch, 1});
         break;
 
     case STMT_BLOCK: {
         printf("%s\n", stmt_kind_str(stmt->kind));
-        if (stmt->defi.block_stmt.body)
-            print_stmt_child(stmt->defi.block_stmt.body, depth, 1, sibling);
+        for (const Stmt* child = stmt->defi.block_stmt.body; child; child = child->next)
+            print_stmt_node(child, &(TreeBranch){branch, child->next == NULL});
         break;
     }
 
     case STMT_FUNC: {
+        if (!stmt->defi.func_stmt.body)
+            printf("extern ");
         printf("%s %.*s(", stmt_kind_str(stmt->kind), (int)stmt->defi.func_stmt.name.length,
                stmt->defi.func_stmt.name.start);
         for (const Param* param = stmt->defi.func_stmt.params; param; param = param->next) {
@@ -484,12 +476,13 @@ static void print_stmt_node(const Stmt* stmt, int depth, int is_last, int siblin
                 printf(", ");
         }
         printf(")");
-        if (stmt->defi.func_stmt.return_type) {
+        if (stmt->defi.func_stmt.return_type->kind != TYPE_VOID) {
             printf(": ");
             print_type_expr(stmt->defi.func_stmt.return_type);
         }
         printf("\n");
-        print_stmt_child(stmt->defi.func_stmt.body, depth, 1, sibling);
+        if (stmt->defi.func_stmt.body)
+            print_stmt_node(stmt->defi.func_stmt.body, &(TreeBranch){branch, true});
         break;
     }
 
@@ -499,13 +492,13 @@ static void print_stmt_node(const Stmt* stmt, int depth, int is_last, int siblin
                stmt->defi.declaration_stmt.name.start);
         print_type_expr(stmt->defi.declaration_stmt.type);
         printf("\n");
-        print_expr_child(stmt->defi.declaration_stmt.expr, depth, 1, sibling);
+        print_expr(stmt->defi.declaration_stmt.expr, &(TreeBranch){branch, 1});
         break;
 
     case STMT_ASSIGN:
         printf("%s %.*s\n", stmt_kind_str(stmt->kind),
                (int)stmt->defi.assign_stmt.name.length, stmt->defi.assign_stmt.name.start);
-        print_expr_child(stmt->defi.assign_stmt.value, depth, 1, sibling);
+        print_expr(stmt->defi.assign_stmt.value, &(TreeBranch){branch, 1});
         break;
 
     case STMT_CONTINUE:
@@ -519,21 +512,7 @@ static void print_stmt_node(const Stmt* stmt, int depth, int is_last, int siblin
     }
 }
 
-/** @copydoc print_stmt */
-void print_stmt(const Stmt* stmt, int depth, int is_last, int sibling) {
-    if (!stmt) {
-        print_tree_prefix(depth, is_last, sibling);
-        printf("[NULL STMT]\n");
-        return;
-    }
-
-    for (const Stmt* current = stmt; current; current = current->next) {
-        int current_is_last = current->next ? 0 : is_last;
-        int current_sibling = sibling;
-        if (depth > 0) {
-            current_sibling &= ~(1 << (depth - 1));
-            current_sibling |= current_is_last << (depth - 1);
-        }
-        print_stmt_node(current, depth, current_is_last, current_sibling);
-    }
+void print_stmt(const Stmt* stmt) {
+    for (; stmt; stmt = stmt->next)
+        print_stmt_node(stmt, NULL);
 }

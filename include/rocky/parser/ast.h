@@ -51,6 +51,7 @@ typedef enum {
 /* ── AST node ─────────────────────────────────────────────── */
 
 typedef struct Expr Expr;
+typedef struct TypeExpr TypeExpr;
 
 typedef enum {
     EXPR_INT_LIT,
@@ -77,17 +78,14 @@ struct ExprList {
 struct Expr {
     ExprKind kind;
     Token token;
-    TypeKind type;
+    const TypeExpr* type; // Set by semantic analysis.
 
     union {
         int64_t ival;
         double fval;
         int bval;
 
-        struct {
-            const char* name;
-            int len;
-        } ident;
+        const Token* binding; // Identifier declaration, stable after scope exit.
 
         struct {
             UnaryOp op;

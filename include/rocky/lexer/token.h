@@ -14,11 +14,11 @@ typedef enum {
     TOKEN_INT,
     TOKEN_FLOAT,
     TOKEN_STRING,
-    TOKEN_BOOL,
-    TOKEN_SIZE_T,
 
     /*  Identifiers  */
     TOKEN_IDENTIFIER,
+    TOKEN_VAR,
+    TOKEN_EXTERN,
     TOKEN_ELSE,
     TOKEN_IF,
     TOKEN_RETURN,

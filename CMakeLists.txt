@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(rocky)
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
 enable_testing()
 
 if(WIN32)
@@ -41,6 +44,7 @@ add_executable(rocky
   src/sema.c
   src/adt/linked_list.c
   src/type.c
+  src/typeinfer.c
   ${ARGPARSE_SOURCES}
 )
 target_include_directories(rocky PUBLIC include)
@@ -63,15 +67,6 @@ endif()
 
 
 #Testing Part
-set(FAKE_PARSER_BIN_DIR "${CMAKE_BINARY_DIR}/tools")
-
-add_executable(fake_parser tools/fake_parser.c)
-set_target_properties(fake_parser PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${FAKE_PARSER_BIN_DIR}
-    RUNTIME_OUTPUT_DIRECTORY_DEBUG ${FAKE_PARSER_BIN_DIR}
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE ${FAKE_PARSER_BIN_DIR}
-)
-
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/*.c
 )
@@ -143,8 +138,6 @@ find_program(FILECHECK_EXE NAMES FileCheck FileCheck.exe
 )
 
 if(EXISTS "${LIT_TEST_ROOT}" AND LLVM_LIT AND FILECHECK_EXE)
-    set(FAKE_PARSER_BIN "${FAKE_PARSER_BIN_DIR}/fake_parser${CMAKE_EXECUTABLE_SUFFIX}")
-
     file(GLOB_RECURSE LIT_TEST_SOURCES CONFIGURE_DEPENDS
         ${LIT_TEST_ROOT}/**/*.rocky
     )
@@ -158,7 +151,7 @@ if(EXISTS "${LIT_TEST_ROOT}" AND LLVM_LIT AND FILECHECK_EXE)
         add_test(NAME ${lit_test_name}
             COMMAND ${LLVM_LIT}
                 -v
-                -Dparser=${FAKE_PARSER_BIN}
+                -Dpong=${CMAKE_SOURCE_DIR}/examples/pong.rocky
                 -Drocky=$<TARGET_FILE:rocky>
                 -Dfilecheck=${FILECHECK_EXE}
                 ${lit_src}

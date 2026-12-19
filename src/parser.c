@@ -1,19 +1,23 @@
+#include <errno.h>
 #include <rocky/arena.h>
-#include <rocky/lexer/lexer.h>
+#include <rocky/debug.h>
 #include <rocky/lexer/token.h>
 #include <rocky/parser/nodes.h>
 #include <rocky/parser/parser.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-Stmt* parse_stmt(Parser* p);
-Stmt* parse_variable_declaration(Parser* p);
+static Stmt* parse_stmt(Parser* p);
+static Stmt* parse_variable_declaration(Parser* p);
+static Expr* parse_expr(Parser* p, int min_bp);
+static _Noreturn void parse_error(Parser* p, Token t, const char* message);
 
 /* ── Allocator ───────────────────────────────────────────── */
 
-Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok) {
+static Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok) {
     Stmt* s = arena_alloc(p->arena, sizeof(Stmt));
     memset(s, 0, sizeof(Stmt));
     s->kind = kind;
@@ -21,7 +25,7 @@ Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok) {
     s->next = NULL;
     return s;
 }
-Param* alloc_param(Parser* p, Token name, TypeExpr* type) {
+static Param* alloc_param(Parser* p, Token name, TypeExpr* type) {
     Param* param = arena_alloc(p->arena, sizeof(Param));
     memset(param, 0, sizeof(Param));
     param->name = name;
@@ -30,7 +34,7 @@ Param* alloc_param(Parser* p, Token name, TypeExpr* type) {
     return param;
 }
 
-TypeExpr* alloc_type_expr(Parser* p, TypeKind kind) {
+static TypeExpr* alloc_type_expr(Parser* p, TypeKind kind) {
     TypeExpr* t = arena_alloc(p->arena, sizeof(TypeExpr));
     memset(t, 0, sizeof(TypeExpr));
     t->kind = kind;
@@ -38,11 +42,13 @@ TypeExpr* alloc_type_expr(Parser* p, TypeKind kind) {
 }
 
 static Expr* alloc_expr(Parser* p, ExprKind kind, Token tok) {
+    // shortcut: cap tree depth through node count until later passes use explicit stacks.
+    if (++p->expression_nodes > 256)
+        parse_error(p, tok, "expression is too long");
     Expr* e = arena_alloc(p->arena, sizeof(Expr));
     memset(e, 0, sizeof(Expr));
     e->kind = kind;
     e->token = tok;
-    e->type = TYPE_VOID;
     return e;
 }
 
@@ -62,47 +68,38 @@ static ExprList* alloc_expr_list(Parser* p, Expr* expr) {
 }
 
 
-/* ── Token navigation (tokens list holds Token *) ────────── */
-
-static Token token_at(const Parser* p, int index) {
-    void* data = linked_list_get(p->tokens, index);
-    if (!data) {
-        Token eof = {0};
-        eof.type = TOKEN_EOF;
-        return eof;
-    }
-    return *(Token*)data;
-}
-
 static Token peek(const Parser* p) {
-    return token_at(p, p->pos);
+    return p->tokens[p->pos];
 }
 
 static Token advance(Parser* p) {
-    Token t = token_at(p, p->pos);
+    Token t = peek(p);
     if (t.type != TOKEN_EOF)
         p->pos++;
     return t;
 }
 
+static _Noreturn void parse_error(Parser* p, Token t, const char* message) {
+    fprintf(stderr, "parse error at line %d col %d: %s (got %s)\n", t.line, t.column, message,
+            token_type_str(t.type));
+    p->failed = true;
+    longjmp(p->on_error, 1);
+}
+
 static Token expect(Parser* p, TokenKind kind) {
     Token t = advance(p);
     if (t.type != kind) {
-        fprintf(stderr,
-                "parse error at line %d col %d: "
-                "expected token %d, got %d\n",
-                t.line, t.column, kind, t.type);
-        exit(1);
+        char message[96];
+        snprintf(message, sizeof(message), "expected %s", token_type_str(kind));
+        parse_error(p, t, message);
     }
     return t;
 }
 
-void error(Token tok) {
-    fprintf(stderr,
-            "parse error at line %d col %d: "
-            "unexpected token %d in expression\n",
-            tok.line, tok.column, tok.type);
-    exit(1);
+static void enter_rule(Parser* p) {
+    // shortcut: limit recursive syntax to 128 levels, until parsing uses an explicit stack.
+    if (++p->depth > 128)
+        parse_error(p, peek(p), "syntax nested too deeply");
 }
 
 /* ── Binding powers ──────────────────────────────────────── */
@@ -129,19 +126,19 @@ static BP infix_bp(TokenKind k) {
     case TOKEN_PIPE:
         return (BP){12, 13};
     case TOKEN_CARET:
-        return (BP){12, 13};
-    case TOKEN_AMP:
         return (BP){14, 15};
+    case TOKEN_AMP:
+        return (BP){16, 17};
     case TOKEN_LSHIFT:
     case TOKEN_RSHIFT:
-        return (BP){16, 17};
+        return (BP){18, 19};
     case TOKEN_PLUS:
     case TOKEN_MINUS:
-        return (BP){18, 19};
+        return (BP){20, 21};
     case TOKEN_STAR:
     case TOKEN_SLASH:
     case TOKEN_PERCENT:
-        return (BP){20, 21};
+        return (BP){22, 23};
     default:
         return (BP){0, 0};
     }
@@ -152,7 +149,7 @@ static int prefix_bp(TokenKind k) {
     case TOKEN_MINUS:
     case TOKEN_TILDE:
     case TOKEN_BANG:
-        return 22;
+        return 24;
     default:
         return -1;
     }
@@ -218,12 +215,33 @@ static BinaryOp tok_to_binop(TokenKind k) {
 
 /* ── Core Pratt loop ─────────────────────────────────────── */
 
-void parser_init(Parser* p, LinkedList* tokens, Arena* arena) {
+void parser_init(Parser* p, const Token* tokens, Arena* arena) {
     p->tokens = tokens;
-    p->pos = 0;
     p->arena = arena;
+    p->pos = 0;
+    p->depth = 0;
+    p->failed = false;
 }
 
+static uint64_t parse_integer(Parser* p, Token token, uint64_t limit) {
+    uint64_t value = 0;
+    for (size_t i = 0; i < token.length; i++) {
+        unsigned digit = (unsigned)(token.start[i] - '0');
+        if (value > (limit - digit) / 10)
+            parse_error(p, token, "integer literal is out of range");
+        value = value * 10 + digit;
+    }
+    return value;
+}
+
+static double parse_float(Parser* p, Token token) {
+    char* end;
+    errno = 0;
+    double value = strtod(token.start, &end);
+    if (errno == ERANGE || end != token.start + token.length)
+        parse_error(p, token, "invalid or out of range float literal");
+    return value;
+}
 
 static ExprList* parse_call_arguments(Parser* p) {
     expect(p, TOKEN_LPAREN);
@@ -255,20 +273,20 @@ static ExprList* parse_call_arguments(Parser* p) {
     return head;
 }
 
-
-Expr* parse_expr(Parser* p, int min_bp) {
+static Expr* parse_expr(Parser* p, int min_bp) {
+    enter_rule(p);
     Token tok = advance(p);
     Expr* lhs = NULL;
 
     switch (tok.type) {
     case TOKEN_INT: {
         lhs = alloc_expr(p, EXPR_INT_LIT, tok);
-        lhs->as.ival = atoll(tok.start);
+        lhs->as.ival = (int64_t)parse_integer(p, tok, INT64_MAX);
         break;
     }
     case TOKEN_FLOAT: {
         lhs = alloc_expr(p, EXPR_FLOAT_LIT, tok);
-        lhs->as.fval = atof(tok.start);
+        lhs->as.fval = parse_float(p, tok);
         break;
     }
     case TOKEN_TRUE:
@@ -279,8 +297,6 @@ Expr* parse_expr(Parser* p, int min_bp) {
     }
     case TOKEN_IDENTIFIER: {
         lhs = alloc_expr(p, EXPR_IDENT, tok);
-        lhs->as.ident.name = tok.start;
-        lhs->as.ident.len = (int)tok.length;
         break;
     }
     case TOKEN_LPAREN: {
@@ -288,9 +304,32 @@ Expr* parse_expr(Parser* p, int min_bp) {
         expect(p, TOKEN_RPAREN);
         break;
     }
+    case TOKEN_TYPE_INT:
+    case TOKEN_TYPE_FLOAT:
+    case TOKEN_TYPE_SIZE_T:
+    case TOKEN_TYPE_BOOL: {
+        expect(p, TOKEN_LPAREN);
+        lhs = alloc_expr(p, EXPR_CAST, tok);
+        lhs->as.cast.to = tok.type == TOKEN_TYPE_INT      ? TYPE_INT
+                          : tok.type == TOKEN_TYPE_FLOAT  ? TYPE_FLOAT
+                          : tok.type == TOKEN_TYPE_SIZE_T ? TYPE_SIZE_T
+                                                          : TYPE_BOOL;
+        lhs->as.cast.operand = parse_expr(p, 0);
+        expect(p, TOKEN_RPAREN);
+        break;
+    }
     case TOKEN_MINUS:
     case TOKEN_TILDE:
     case TOKEN_BANG: {
+        if (tok.type == TOKEN_MINUS && peek(p).type == TOKEN_INT) {
+            uint64_t limit = (uint64_t)INT64_MAX + 1;
+            if (parse_integer(p, peek(p), limit) == limit) {
+                advance(p);
+                lhs = alloc_expr(p, EXPR_INT_LIT, tok);
+                lhs->as.ival = INT64_MIN;
+                break;
+            }
+        }
         int bp = prefix_bp(tok.type);
         Expr* operand = parse_expr(p, bp);
         lhs = alloc_expr(p, EXPR_UNARY, tok);
@@ -300,26 +339,16 @@ Expr* parse_expr(Parser* p, int min_bp) {
     }
     case TOKEN_STRING: {
         lhs = alloc_expr(p, EXPR_STRING_LIT, tok);
-        lhs->as.str.start = tok.start;
-        lhs->as.str.len = tok.length;
+        lhs->as.str.start = tok.start + 1;
+        lhs->as.str.len = (int)tok.length - 2;
         break;
     }
-    default: {
-        fprintf(stderr,
-                "parse error at line %d col %d: "
-                "unexpected token %d in expression\n",
-                tok.line, tok.column, tok.type);
-        exit(1);
-    }
+    default:
+        parse_error(p, tok, "expected an expression");
     }
 
     for (;;) {
-
-        //Function calls bind more tightly than binary operators
-
-        // Will parse expr such as add(1, 2);
-        // add(1, 2) + 3;
-
+        // Calls bind more tightly than binary operators.
         if (peek(p).type == TOKEN_LPAREN) {
             Token call_token = peek(p);
             ExprList* args = parse_call_arguments(p);
@@ -353,20 +382,26 @@ Expr* parse_expr(Parser* p, int min_bp) {
         lhs = bin;
     }
 
+    p->depth--;
     return lhs;
 }
 
-TypeExpr* parse_type_expr(Parser* p) {
+static Expr* parse_value(Parser* p) {
+    p->expression_nodes = 0;
+    return parse_expr(p, 0);
+}
+
+Expr* parse_expression(Parser* p) {
+    if (setjmp(p->on_error))
+        return NULL;
+    Expr* expr = parse_value(p);
+    expect(p, TOKEN_EOF);
+    return expr;
+}
+
+static TypeExpr* parse_type_expr(Parser* p) {
     Token t = peek(p);
 
-    if (t.type == TOKEN_FUNCTION) {
-        
-        // function type parsing yet to be implemented
-        error(t);
-        return NULL;
-
-    } 
-    
     TypeKind kind;
 
     switch (t.type) {
@@ -391,15 +426,17 @@ TypeExpr* parse_type_expr(Parser* p) {
             break;
 
         default:
-            error(t);
-            return NULL;
+            parse_error(p, t, "expected a type");
         }
 
     advance(p);
 
     TypeExpr* type = alloc_type_expr(p, kind);
 
+    unsigned pointers = 0;
     while (peek(p).type == TOKEN_STAR) {
+        if (++pointers > 128)
+            parse_error(p, peek(p), "pointer type nested too deeply");
         advance(p);
 
         TypeExpr* pointer = alloc_type_expr(
@@ -414,30 +451,43 @@ TypeExpr* parse_type_expr(Parser* p) {
     return type;
 }
 
-Stmt* parse_variable_assignment(Parser* p) {
-    Token t = advance(p);
-    expect(p, TOKEN_EQUAL);
-    Expr* expr = parse_expr(p, 0);
-    expect(p, TOKEN_SEMICOLON);
-    Stmt* s = alloc_stmt(p, STMT_ASSIGN, t);
+static bool is_assignment(TokenKind kind) {
+    return kind == TOKEN_EQUAL || kind == TOKEN_PLUS_EQUAL || kind == TOKEN_MINUS_EQUAL ||
+           kind == TOKEN_PLUS_PLUS || kind == TOKEN_MINUS_MINUS;
+}
 
-    s->defi.assign_stmt.name = t;
-    s->defi.assign_stmt.value = expr;
+static Stmt* parse_assignment(Parser* p) {
+    Token name = expect(p, TOKEN_IDENTIFIER);
+    Token op = advance(p);
+    if (!is_assignment(op.type))
+        parse_error(p, op, "expected an assignment operator");
+    Expr* value;
+    p->expression_nodes = 0;
+    if (op.type == TOKEN_PLUS_PLUS || op.type == TOKEN_MINUS_MINUS) {
+        value = alloc_expr(p, EXPR_INT_LIT, op);
+        value->as.ival = 1;
+    } else {
+        value = parse_value(p);
+    }
 
+    // These operators assign to a simple name, so the target has no side effects.
+    if (op.type != TOKEN_EQUAL) {
+        Expr* operand = alloc_expr(p, EXPR_IDENT, name);
+        Expr* binary = alloc_expr(p, EXPR_BINARY, op);
+        binary->as.binary.op =
+            op.type == TOKEN_PLUS_EQUAL || op.type == TOKEN_PLUS_PLUS ? BINOP_ADD : BINOP_SUB;
+        binary->as.binary.lhs = operand;
+        binary->as.binary.rhs = value;
+        value = binary;
+    }
+
+    Stmt* s = alloc_stmt(p, STMT_ASSIGN, name);
+    s->defi.assign_stmt.name = name;
+    s->defi.assign_stmt.value = value;
     return s;
 }
-Stmt* parse_variable_assignment_without_semicolon(Parser* p) {
-    Token t = advance(p);
-    expect(p, TOKEN_EQUAL);
-    Expr* expr = parse_expr(p, 0);
-    Stmt* s = alloc_stmt(p, STMT_ASSIGN, t);
 
-    s->defi.assign_stmt.name = t;
-    s->defi.assign_stmt.value = expr;
-
-    return s;
-}
-Stmt* parse_expr_stmt(Parser* p) {
+static Stmt* parse_expr_stmt(Parser* p) {
     Token t = peek(p);
 
     // Empty Statement
@@ -448,13 +498,14 @@ Stmt* parse_expr_stmt(Parser* p) {
         return s;
     }
 
-    // assignment — IDENT followed by '='
-    if (t.type == TOKEN_IDENTIFIER && token_at(p, p->pos + 1).type == TOKEN_EQUAL) {
-        return parse_variable_assignment(p);
+    if (t.type == TOKEN_IDENTIFIER && is_assignment(p->tokens[p->pos + 1].type)) {
+        Stmt* assignment = parse_assignment(p);
+        expect(p, TOKEN_SEMICOLON);
+        return assignment;
     }
 
     // plain expression statement — function calls etc
-    Expr* expr = parse_expr(p, 0);
+    Expr* expr = parse_value(p);
     expect(p, TOKEN_SEMICOLON);
 
     Stmt* s = alloc_stmt(p, STMT_EXPR, t);
@@ -462,7 +513,7 @@ Stmt* parse_expr_stmt(Parser* p) {
     return s;
 }
 
-Stmt* parse_block(Parser* p) {
+static Stmt* parse_block(Parser* p) {
     Token t = expect(p, TOKEN_LBRACE);
     Stmt* head = NULL;
     Stmt* traverse = NULL;
@@ -481,7 +532,8 @@ Stmt* parse_block(Parser* p) {
     s->defi.block_stmt.body = head;
     return s;
 }
-Param* parse_params(Parser* p) {
+
+static Param* parse_params(Parser* p) {
     expect(p, TOKEN_LPAREN);
     Param* head = NULL;
     Param* traverse = head;
@@ -491,7 +543,6 @@ Param* parse_params(Parser* p) {
     }
     while (true) {
         Token t = expect(p, TOKEN_IDENTIFIER);
-        TokenKind type;
         expect(p, TOKEN_COLON);
         TypeExpr* adv = parse_type_expr(p);
 
@@ -513,12 +564,12 @@ Param* parse_params(Parser* p) {
     expect(p, TOKEN_RPAREN);
     return head;
 }
-Stmt* parse_while(Parser* p) {
+
+static Stmt* parse_while(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
-    Expr* cond = parse_expr(p, 0);
+    Expr* cond = parse_value(p);
     expect(p, TOKEN_RPAREN);
-    // Always expects a { after the condition
     Stmt* body = parse_stmt(p);
     Stmt* s = alloc_stmt(p, STMT_WHILE, t);
     s->defi.while_stmt.cond = cond;
@@ -526,18 +577,19 @@ Stmt* parse_while(Parser* p) {
     return s;
 }
 
-Stmt* parse_for(Parser* p) {
+static Stmt* parse_for(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
     Stmt* declaration = NULL;
     if (peek(p).type != TOKEN_IDENTIFIER) {
         declaration = parse_variable_declaration(p);
     } else {
-        declaration = parse_variable_assignment(p);
+        declaration = parse_assignment(p);
+        expect(p, TOKEN_SEMICOLON);
     }
-    Expr* cond = parse_expr(p, 0);
+    Expr* cond = parse_value(p);
     expect(p, TOKEN_SEMICOLON);
-    Stmt* update = parse_variable_assignment_without_semicolon(p);
+    Stmt* update = parse_assignment(p);
     expect(p, TOKEN_RPAREN);
     Stmt* body = parse_stmt(p);
     Stmt* s = alloc_stmt(p, STMT_FOR, t);
@@ -548,26 +600,26 @@ Stmt* parse_for(Parser* p) {
     return s;
 }
 
-Stmt* parse_return(Parser* p) {
+static Stmt* parse_return(Parser* p) {
     Token t = advance(p);
-    Expr* value = parse_expr(p, 0);
+    Expr* value = peek(p).type == TOKEN_SEMICOLON ? NULL : parse_value(p);
     expect(p, TOKEN_SEMICOLON);
     Stmt* s = alloc_stmt(p, STMT_RETURN, t);
     s->defi.return_stmt.value = value;
     return s;
 }
 
-Stmt* parse_if(Parser* p) {
+static Stmt* parse_if(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
-    Expr* cond = parse_expr(p, 0);
+    Expr* cond = parse_value(p);
     expect(p, TOKEN_RPAREN);
     Stmt* block = parse_stmt(p);
     Token t2 = peek(p);
     Stmt* else_body = NULL;
     if (t2.type == TOKEN_ELSE) {
         advance(p);
-        else_body = parse_block(p);
+        else_body = parse_stmt(p);
     }
     Stmt* s = alloc_stmt(p, STMT_IF, t);
     s->defi.if_stmt.cond = cond;
@@ -576,26 +628,42 @@ Stmt* parse_if(Parser* p) {
     return s;
 }
 
-Stmt* parse_continue(Parser* p) {
+static Stmt* parse_continue(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_SEMICOLON);
     Stmt* s = alloc_stmt(p, STMT_CONTINUE, t);
     return s;
 }
 
-Stmt* parse_break(Parser* p) {
+static Stmt* parse_break(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_SEMICOLON);
     Stmt* s = alloc_stmt(p, STMT_BREAK, t);
     return s;
 }
-Stmt* parse_variable_declaration(Parser* p) {
-    TypeExpr* type = parse_type_expr(p);
-    Token name = expect(p, TOKEN_IDENTIFIER);
+
+static Stmt* parse_variable_declaration(Parser* p) {
+    TypeExpr* type = NULL;
+    Token name;
+
+    if (peek(p).type == TOKEN_VAR) {
+        advance(p);
+        name = expect(p, TOKEN_IDENTIFIER);
+
+        if (peek(p).type == TOKEN_COLON) {
+            advance(p);
+            type = parse_type_expr(p);
+        }
+
+    } else {
+        type = parse_type_expr(p);
+        name = expect(p, TOKEN_IDENTIFIER);
+    }
+
     expect(p, TOKEN_EQUAL);
-    Expr* expr = NULL;
-    expr = parse_expr(p, 0);
+    Expr* expr = parse_value(p);
     expect(p, TOKEN_SEMICOLON);
+
     Stmt* s = alloc_stmt(p, STMT_DECLARATION, name);
     s->defi.declaration_stmt.name = name;
     s->defi.declaration_stmt.type = type;
@@ -603,18 +671,25 @@ Stmt* parse_variable_declaration(Parser* p) {
     return s;
 }
 
-Stmt* parse_func(Parser* p) {
+static Stmt* parse_func(Parser* p) {
     Token t = advance(p);
+    bool external = t.type == TOKEN_EXTERN;
+    if (external)
+        expect(p, TOKEN_FUNCTION);
     Token name = expect(p, TOKEN_IDENTIFIER);
 
     Param* params = parse_params(p);
     Token adv = peek(p);
     TypeExpr* return_type = NULL;
     if (adv.type == TOKEN_COLON) {
-        adv = advance(p);
+        advance(p);
         return_type = parse_type_expr(p);
     }
-    Stmt* body = parse_block(p);
+    Stmt* body = NULL;
+    if (external)
+        expect(p, TOKEN_SEMICOLON);
+    else
+        body = parse_block(p);
     Stmt* s = alloc_stmt(p, STMT_FUNC, t);
     s->defi.func_stmt.name = name;
     s->defi.func_stmt.params = params;
@@ -623,7 +698,7 @@ Stmt* parse_func(Parser* p) {
     return s;
 }
 
-Stmt* parse_stmt(Parser* p) {
+static Stmt* parse_stmt_kind(Parser* p) {
     Token t = peek(p);
     switch (t.type) {
     case TOKEN_LBRACE: {
@@ -649,18 +724,30 @@ Stmt* parse_stmt(Parser* p) {
     }
     case TOKEN_TYPE_INT:
     case TOKEN_TYPE_BOOL:
-    case TOKEN_TYPE_STRING:
     case TOKEN_TYPE_SIZE_T:
     case TOKEN_TYPE_FLOAT:
+        if (p->tokens[p->pos + 1].type == TOKEN_LPAREN)
+            return parse_expr_stmt(p);
+        return parse_variable_declaration(p);
+    case TOKEN_TYPE_STRING:
+    case TOKEN_VAR:
         return parse_variable_declaration(p);
     default:
         return parse_expr_stmt(p);
     }
 }
 
-Stmt* parse_top_level(Parser* p) {
+static Stmt* parse_stmt(Parser* p) {
+    enter_rule(p);
+    Stmt* stmt = parse_stmt_kind(p);
+    p->depth--;
+    return stmt;
+}
+
+static Stmt* parse_top_level(Parser* p) {
     Token t = peek(p);
     switch (t.type) {
+    case TOKEN_EXTERN:
     case TOKEN_FUNCTION: {
         return parse_func(p);
     }
@@ -669,13 +756,16 @@ Stmt* parse_top_level(Parser* p) {
     case TOKEN_TYPE_STRING:
     case TOKEN_TYPE_SIZE_T:
     case TOKEN_TYPE_FLOAT:
+    case TOKEN_VAR:
         return parse_variable_declaration(p);
     default:
-        error(t);
+        parse_error(p, t, "expected a top-level declaration");
     }
 }
 
 Stmt* parse_program(Parser* p) {
+    if (setjmp(p->on_error))
+        return NULL;
     Stmt* head = NULL;
     Stmt* traverse = NULL;
     while (peek(p).type != TOKEN_EOF) {

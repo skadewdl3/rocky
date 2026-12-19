@@ -1,66 +1,60 @@
-/**
- * @file arena.h
- * @brief Simple bump allocator used by parser and tests.
- * @ingroup Core
- */
-
 #ifndef ROCKY_ARENA_H
 #define ROCKY_ARENA_H
 
-#include <rocky/lexer/token.h>
-#include <rocky/parser/ast.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-/** @brief Linear allocation arena. */
-typedef struct {
-    /** @brief Backing buffer for all allocations. */
+typedef struct ArenaBlock ArenaBlock;
+struct ArenaBlock {
+    ArenaBlock* previous;
     char* buf;
-    /** @brief Number of bytes currently consumed. */
+};
+
+typedef struct {
+    char* buf;
     size_t used;
-    /** @brief Total arena capacity in bytes. */
     size_t cap;
+    ArenaBlock* previous;
 } Arena;
 
-/**
- * @brief Initializes an arena with fixed capacity.
- * @param a Arena to initialize.
- * @param cap Buffer capacity in bytes.
- */
 static inline void arena_init(Arena* a, size_t cap) {
-    a->buf = malloc(cap);
-    a->used = 0;
-    a->cap = cap;
+    *a = (Arena){.buf = malloc(cap), .cap = cap};
 }
 
-/**
- * @brief Allocates aligned memory from the arena.
- * @param a Arena to allocate from.
- * @param size Requested byte size.
- * @return Pointer to allocated storage inside the arena.
- */
 static inline void* arena_alloc(Arena* a, size_t size) {
-    /* align to 8 bytes */
-    size = (size + 7) & ~(size_t)7;
-    if (a->used + size > a->cap) {
-        fprintf(stderr, "arena exhausted\n");
+    if (size > SIZE_MAX - 7) {
+        fprintf(stderr, "error: arena allocation is too large\n");
         exit(1);
+    }
+    size = (size + 7) & ~(size_t)7;
+    if (!a->buf || size > a->cap - a->used) {
+        // Old blocks must stay in place because the tree stores pointers into them.
+        size_t capacity = size > a->cap ? size : a->cap;
+        ArenaBlock* previous = malloc(sizeof(*previous));
+        char* buf = malloc(capacity);
+        if (!previous || !buf) {
+            fprintf(stderr, "error: out of memory\n");
+            exit(1);
+        }
+        *previous = (ArenaBlock){a->previous, a->buf};
+        *a = (Arena){.buf = buf, .cap = capacity, .previous = previous};
     }
     void* ptr = a->buf + a->used;
     a->used += size;
     return ptr;
 }
 
-/**
- * @brief Releases arena buffer and resets state.
- * @param a Arena to release.
- */
 static inline void arena_free(Arena* a) {
     free(a->buf);
-    a->buf = NULL;
-    a->used = 0;
-    a->cap = 0;
+    ArenaBlock* block = a->previous;
+    while (block) {
+        ArenaBlock* previous = block->previous;
+        free(block->buf);
+        free(block);
+        block = previous;
+    }
+    *a = (Arena){0};
 }
 
-#endif /* ROCKY_ARENA_H */
+#endif

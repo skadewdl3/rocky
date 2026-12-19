@@ -1,9 +1,6 @@
-#include <ctype.h>
-#include <stdio.h>
 #include <rocky/lexer/lexer.h>
 #include <rocky/lexer/token.h>
 #include <stdbool.h>
-#include <stdlib.h>
 #include <string.h>
 
 // initialize lexer with source code
@@ -81,9 +78,9 @@ static Token make_token(Lexer* lexer, TokenKind type) {
     Token token;
     token.type = type;
     token.start = lexer->start;
-    token.length = (int)(lexer->current - lexer->start);
-    token.line = lexer->line;
-    token.column = lexer->column - (int)token.length;
+    token.length = (size_t)(lexer->current - lexer->start);
+    token.line = lexer->start_line;
+    token.column = lexer->start_column;
     return token;
 }
 
@@ -93,8 +90,8 @@ static Token error_token(Lexer* lexer, const char* message) {
     token.type = TOKEN_ERROR;
     token.start = message;
     token.length = (int)strlen(message);
-    token.line = lexer->line;
-    token.column = lexer->column;
+    token.line = lexer->start_line;
+    token.column = lexer->start_column;
     return token;
 }
 
@@ -103,18 +100,15 @@ static bool match(Lexer* lexer, char expected) {
         return false;
     if (*lexer->current != expected)
         return false;
-    lexer->current++;
+    lexer_advance(lexer);
     return true;
 }
 
 // Literal tokens
 static Token string(Lexer* lexer) {
 
-    while (peek(lexer) != '"' && !is_at_end(lexer)) {
-        if (peek(lexer) == '\n')
-            lexer->line++;
+    while (peek(lexer) != '"' && !is_at_end(lexer))
         lexer_advance(lexer);
-    }
 
     if (is_at_end(lexer))
         return error_token(lexer, "Unterminated string!");
@@ -122,97 +116,75 @@ static Token string(Lexer* lexer) {
     return make_token(lexer, TOKEN_STRING);
 }
 
+static bool digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+static bool letter(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+}
+
 // handle numbers - int & float
 static Token number(Lexer* lexer) {
 
-    while (isdigit(peek(lexer)))
+    while (digit(peek(lexer)))
         lexer_advance(lexer);
 
-    // fractional part check
+    bool floating = false;
     if (peek(lexer) == '.') {
+        floating = true;
         lexer_advance(lexer);
-
-        while (isdigit(peek(lexer)))
+        while (digit(peek(lexer)))
             lexer_advance(lexer);
-        return make_token(lexer, TOKEN_FLOAT);
-    } else {
-        return make_token(lexer, TOKEN_INT);
     }
+    if (peek(lexer) == 'e' || peek(lexer) == 'E') {
+        floating = true;
+        lexer_advance(lexer);
+        if (peek(lexer) == '+' || peek(lexer) == '-')
+            lexer_advance(lexer);
+        if (!digit(peek(lexer)))
+            return error_token(lexer, "expected an exponent digit");
+        while (digit(peek(lexer)))
+            lexer_advance(lexer);
+    }
+    return make_token(lexer, floating ? TOKEN_FLOAT : TOKEN_INT);
 }
 
-static TokenKind check_keyword(Lexer* lexer, int start, int length, const char* rest,
-                               TokenKind type) {
-    if (lexer->current - lexer->start == start + length &&
-        memcmp(lexer->start + start, rest, length) == 0) {
-        return type;
-    }
-    return TOKEN_IDENTIFIER;
-}
-
-// for recognizing keywords
 static TokenKind identifier_type(Lexer* lexer) {
-
-    switch (lexer->start[0]) {
-    case 'b': {
-        if (lexer->current - lexer->start > 1) {
-            switch (lexer->start[1]) {
-            case 'o':
-                return check_keyword(lexer, 2, 2, "ol", TOKEN_TYPE_BOOL);
-            case 'r':
-                return check_keyword(lexer, 2, 3, "eak", TOKEN_BREAK);
-            }
-        }
-    }
-    case 'c':
-        return check_keyword(lexer, 1, 7, "ontinue", TOKEN_CONTINUE);
-
-    case 'e':
-        return check_keyword(lexer, 1, 3, "lse", TOKEN_ELSE);
-    case 'i': {
-        if (lexer->current - lexer->start > 1) {
-            switch (lexer->start[1]) {
-            case 'f':
-                return check_keyword(lexer, 1, 1, "f", TOKEN_IF);
-            case 'n':
-                return check_keyword(lexer, 2, 1, "t", TOKEN_TYPE_INT);
-            }
-        }
-    }
-    case 's':
-        if (lexer->current - lexer->start > 1) {
-            switch (lexer->start[1]) {
-            case 's':
-                return check_keyword(lexer, 2, 4, "ize_t", TOKEN_TYPE_SIZE_T);
-            case 't':
-                return check_keyword(lexer, 2, 4, "ring", TOKEN_TYPE_STRING);
-            }
-        }
-    case 'r':
-        return check_keyword(lexer, 1, 5, "eturn", TOKEN_RETURN);
-    case 'w':
-        return check_keyword(lexer, 1, 4, "hile", TOKEN_WHILE);
-    case 'f':
-        if (lexer->current - lexer->start > 1) {
-            switch (lexer->start[1]) {
-            case 'a':
-                return check_keyword(lexer, 2, 3, "lse", TOKEN_FALSE);
-            case 'o':
-                return check_keyword(lexer, 2, 1, "r", TOKEN_FOR);
-            case 'n':
-                return check_keyword(lexer, 2, 0, "", TOKEN_FUNCTION);
-            case 'l':
-                return check_keyword(lexer, 2, 3, "oat", TOKEN_TYPE_FLOAT);
-            }
-        }
-    case 't':
-        return check_keyword(lexer, 1, 3, "rue", TOKEN_TRUE);
+    static const struct {
+        const char* name;
+        TokenKind kind;
+    } keywords[] = {
+        {"bool", TOKEN_TYPE_BOOL},
+        {"break", TOKEN_BREAK},
+        {"continue", TOKEN_CONTINUE},
+        {"else", TOKEN_ELSE},
+        {"extern", TOKEN_EXTERN},
+        {"false", TOKEN_FALSE},
+        {"float", TOKEN_TYPE_FLOAT},
+        {"fn", TOKEN_FUNCTION},
+        {"for", TOKEN_FOR},
+        {"if", TOKEN_IF},
+        {"int", TOKEN_TYPE_INT},
+        {"return", TOKEN_RETURN},
+        {"size_t", TOKEN_TYPE_SIZE_T},
+        {"string", TOKEN_TYPE_STRING},
+        {"true", TOKEN_TRUE},
+        {"var", TOKEN_VAR},
+        {"while", TOKEN_WHILE},
+    };
+    size_t length = (size_t)(lexer->current - lexer->start);
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
+        if (strlen(keywords[i].name) == length &&
+            memcmp(lexer->start, keywords[i].name, length) == 0)
+            return keywords[i].kind;
     }
     return TOKEN_IDENTIFIER;
 }
 
 // check identifier
 static Token identifier(Lexer* lexer) {
-    while (isalpha(peek(lexer)) || isdigit(peek(lexer)) || peek(lexer) == '_')
+    while (letter(peek(lexer)) || digit(peek(lexer)))
         lexer_advance(lexer);
 
 
@@ -224,20 +196,20 @@ Token lexer_next_token(Lexer* lexer) {
     // skip whitespace
     skip_whitespace(lexer);
 
-    Token token;
-
+    lexer->start = lexer->current;
+    lexer->start_line = lexer->line;
+    lexer->start_column = lexer->column;
     if (is_at_end(lexer))
         return make_token(lexer, TOKEN_EOF);
 
-    lexer->start = lexer->current; // new token begins //slice beginning
     char c = *lexer->current;
     lexer_advance(lexer);
 
-    if (isalpha(c) || c == '_') {
+    if (letter(c)) {
         return identifier(lexer);
     }
 
-    if (isdigit(c))
+    if (digit(c))
         return number(lexer);
 
     switch (c) {
@@ -311,11 +283,10 @@ Token lexer_next_token(Lexer* lexer) {
         return make_token(lexer, TOKEN_TILDE);
 
     case '"':
-        return string(lexer); // check test case
+        return string(lexer);
 
     default:
         return make_token(lexer, TOKEN_INVALID);
     }
 
-    return error_token(lexer, "Unexpected character!");
 }

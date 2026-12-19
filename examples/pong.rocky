@@ -1,0 +1,50 @@
+extern fn PongOpen(width: int, height: int, title: string);
+extern fn PongMove(player: int): int;
+extern fn PongBeginFrame();
+extern fn PongDrawBox(x: int, y: int, width: int, height: int);
+extern fn EndDrawing();
+extern fn WindowShouldClose(): bool;
+extern fn CloseWindow();
+
+fn main() {
+    var left = 200;
+    var right = 200;
+    var x = 400;
+    var y = 230;
+    var vx = 5;
+    var vy = 3;
+
+    PongOpen(800, 460, "Rocky Pong");
+    while (!WindowShouldClose()) {
+        left = move_paddle(left, PongMove(1));
+        right = move_paddle(right, PongMove(2));
+
+        x += vx;
+        y += vy;
+        if (y <= 0 || y >= 448) vy = -vy;
+        if (vx < 0 && x <= 36 && x >= 24 && y + 12 > left && y < left + 70) {
+            vx = -vx;
+        } else if (vx > 0 && x >= 752 && x <= 764 && y + 12 > right && y < right + 70) {
+            vx = -vx;
+        }
+        if (x < 0 || x > 800) {
+            x = 400;
+            y = 230;
+            vx = -vx;
+        }
+
+        PongBeginFrame();
+        PongDrawBox(24, left, 12, 70);
+        PongDrawBox(764, right, 12, 70);
+        PongDrawBox(x, y, 12, 12);
+        EndDrawing();
+    }
+    CloseWindow();
+}
+
+fn move_paddle(y: int, direction: int): int {
+    var next = y + direction * 5;
+    if (next < 0) return 0;
+    if (next > 390) return 390;
+    return next;
+}

@@ -1,22 +1,21 @@
 #ifndef ROCKY_SEMA_H
 #define ROCKY_SEMA_H
 
-#include "rocky/parser/sema/symtable.h"
-#include <rocky/parser/nodes.h>
-#include "rocky/parser/sema/type.h"
-#include <stdbool.h>
+#include <rocky/arena.h>
+#include <rocky/parser/sema/symtable.h>
+#include <rocky/parser/sema/type.h>
 
-// state of semantic analyzer
 typedef struct {
     SymbolTable table;
+    Arena* arena;
     int errors;
-    // Return type of the function being checked currently
-    // NULL if not inside a function
-    SemaType* current_return_type; 
+    int loop_depth;
+    TypeExpr* current_return_type;
 } Sema;
 
-void init_sema(Sema* sema);
+void init_sema(Sema* sema, Arena* arena);
 void free_sema(Sema* sema);
 bool sema_check(Sema* sema, Stmt* program);
+void sema_error(Sema* sema, const Token* token, const char* format, ...);
 
 #endif

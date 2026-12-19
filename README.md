@@ -1,6 +1,6 @@
 # Rocky
 
-Rocky is a Just-In-Time (JIT) compiler project that uses LLVM's ORCJIT API as its backend. The goal is to implement a compact language and compiler pipeline able to JIT-compile programs and run simple games (for example, Pong or Tic-Tac-Toe) using Raylib bindings. The project includes a C-based frontend, a testing suite, and build automation via Pixi.
+Rocky is a teaching compiler project. LLVM ORC is the planned just-in-time (JIT) backend. The goal is to implement a compact language and compiler pipeline able to JIT-compile programs and run simple games (for example, Pong or Tic-Tac-Toe) using Raylib bindings. The project includes a C-based frontend, a testing suite, and build automation via Pixi.
 
 Project Website - [https://rocky.sohamk10.workers.dev/](https://rocky.sohamk10.workers.dev/)
 
@@ -60,11 +60,16 @@ Clone the repository, enter it, and recursively initialize submodules:
 
 - `pixi run configure` — configures the build (provisions native compilers on first run; on Windows this step installs MSVC on first run).
 
-### 5. Build and run the sample
+### 5. Build the compiler and check the sample
 
-#### `pixi run run`
+```sh
+pixi run compile
+pixi run ./build/rocky --dump-ast examples/pong.rocky
+```
 
-Builds and runs the main example/program. The sample run prints assembly and exercises the front-end pipeline.
+Use `build\rocky.exe` on Windows. This command checks the source and prints the
+typed abstract syntax tree. The [front-end guide](examples/README.md) describes
+the language rules and the compiler output that students use to generate LLVM IR.
 
 **Notes:**
 
@@ -75,7 +80,7 @@ Builds and runs the main example/program. The sample run prints assembly and exe
 
 - `pixi install` — install required tools managed by Pixi.
 - `pixi run configure` — configure the build (provisions native compilers on first run).
-- `pixi run run` — build and run the main example/program.
+- `pixi run run <file>` — build the front end and check a source file.
 - `pixi run test` — run the test suite via ctest (see [Testing](#testing) below).
 - `pixi run lit` — run Lit-based integration tests.
 
@@ -85,7 +90,7 @@ Builds and runs the main example/program. The sample run prints assembly and exe
 - `include/` or `rocky/` — public headers (project headers included by sources).
 - `tests/` — unit and integration tests:
   - `tests/*.c` — Unity unit tests for low-level C modules (lexer, parser, arena, etc.).
-  - `tests/lit/` — Lit integration tests for the compiler pipeline (AST dumps, IR checks).
+  - `tests/lit/` — Lit integration tests for the compiler pipeline (AST dumps and compiler diagnostics).
 - `external/` — third-party test helpers (e.g., Unity).
 
 ## Testing
@@ -93,16 +98,16 @@ Builds and runs the main example/program. The sample run prints assembly and exe
 Rocky uses a two-tier testing strategy:
 
 - **Unit tests** with Unity (C unit test framework). Unit tests live in `tests/` and are discovered automatically by the CMake test integration.
-- **Integration tests** with LLVM `lit` + `FileCheck` under `tests/lit/`. These validate compiler output (AST, IR, etc.).
+- **Integration tests** with LLVM `lit` + `FileCheck` under `tests/lit/`. These validate compiler output and diagnostics.
 
 **Common test commands:**
 
 - Run all tests: `pixi run test`
 - Run unit tests only (filter by label/path): `pixi run test lexer`
 - Run Lit tests only: `pixi run lit`
-- Run a specific lit test: `pixi run lit ir/add`
+- Run a specific lit test: `pixi run lit sema/frame`
 
-CMake builds replace placeholders like `%rocky` and `%parser` with the actual binary paths in test runs.
+CMake builds replace placeholders such as `%rocky` and `%pong` with the actual binary paths in test runs.
 
 ## Contributing
 

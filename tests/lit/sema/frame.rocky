@@ -1,0 +1,12 @@
+// RUN: %rocky --dump-ast "%pong" | FileCheck %s
+
+// CHECK: extern function PongOpen
+// CHECK: declaration x: int
+// CHECK: call PongOpen
+// CHECK: "Rocky Pong"
+// CHECK: call WindowShouldClose
+// CHECK: call move_paddle
+// CHECK: call PongBeginFrame
+// CHECK: call PongDrawBox
+// CHECK: call EndDrawing
+// CHECK: call CloseWindow

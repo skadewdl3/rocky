@@ -101,6 +101,8 @@ void test_lexer_invalid_token(void) {
 
 void test_lexer_keywords(void) {
     assert_token("if", TOKEN_IF, "if");
+    assert_token("size_t", TOKEN_TYPE_SIZE_T, "size_t");
+    assert_token("extern", TOKEN_EXTERN, "extern");
     assert_token("else", TOKEN_ELSE, "else");
     assert_token("while", TOKEN_WHILE, "while");
     assert_token("for", TOKEN_FOR, "for");
@@ -112,6 +114,8 @@ void test_lexer_keywords(void) {
 
 void test_lexer_identifiers(void) {
     assert_token("foo", TOKEN_IDENTIFIER, "foo");
+    assert_token("frue", TOKEN_IDENTIFIER, "frue");
+    assert_token("itring", TOKEN_IDENTIFIER, "itring");
     assert_token("_foo", TOKEN_IDENTIFIER, "_foo");
     assert_token("foo_bar", TOKEN_IDENTIFIER, "foo_bar");
     assert_token("iffy", TOKEN_IDENTIFIER, "iffy");
@@ -125,10 +129,18 @@ void test_lexer_strings(void) {
 }
 
 void test_lexer_line_tracking(void) {
-    lexer_init(&lexer, "foo\nbar");
-    lexer_next_token(&lexer);  // foo
-    Token t = lexer_next_token(&lexer);  // bar
-    TEST_ASSERT_EQUAL(2, t.line);
+    lexer_init(&lexer, "1==\"a\nb\"  ");
+    lexer_next_token(&lexer);
+    Token op = lexer_next_token(&lexer);
+    Token string = lexer_next_token(&lexer);
+    Token eof = lexer_next_token(&lexer);
+    TEST_ASSERT_EQUAL(2, op.column);
+    TEST_ASSERT_EQUAL(1, string.line);
+    TEST_ASSERT_EQUAL(4, string.column);
+    TEST_ASSERT_EQUAL(TOKEN_EOF, eof.type);
+    TEST_ASSERT_EQUAL(0, eof.length);
+    TEST_ASSERT_EQUAL(2, eof.line);
+    TEST_ASSERT_EQUAL(5, eof.column);
 }
 
 void test_lexer_edge_cases(void) {
