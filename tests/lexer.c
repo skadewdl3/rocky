@@ -101,8 +101,12 @@ void test_lexer_invalid_token(void) {
 
 void test_lexer_keywords(void) {
     assert_token("if", TOKEN_IF, "if");
-    assert_token("size_t", TOKEN_TYPE_SIZE_T, "size_t");
+    assert_token("i32", TOKEN_TYPE_I32, "i32");
+    assert_token("u64", TOKEN_TYPE_U64, "u64");
+    assert_token("usize", TOKEN_TYPE_USIZE, "usize");
+    assert_token("f32", TOKEN_TYPE_F32, "f32");
     assert_token("extern", TOKEN_EXTERN, "extern");
+    assert_token("as", TOKEN_AS, "as");
     assert_token("else", TOKEN_ELSE, "else");
     assert_token("while", TOKEN_WHILE, "while");
     assert_token("for", TOKEN_FOR, "for");
@@ -126,10 +130,18 @@ void test_lexer_identifiers(void) {
 void test_lexer_strings(void) {
     assert_token("\"hello\"", TOKEN_STRING, "\"hello\"");
     assert_token("\"\"", TOKEN_STRING, "\"\"");  //empty string check
+    assert_token("\"quote: \\\" slash: \\\\ newline: \\n return: \\r tab: \\t nul: \\0\"", TOKEN_STRING,
+                 "\"quote: \\\" slash: \\\\ newline: \\n return: \\r tab: \\t nul: \\0\"");
+
+    lexer_init(&lexer, "\"bad\\q\"");
+    TEST_ASSERT_EQUAL(TOKEN_ERROR, lexer_next_token(&lexer).type);
+
+    lexer_init(&lexer, "\"line one\nline two\"");
+    TEST_ASSERT_EQUAL(TOKEN_ERROR, lexer_next_token(&lexer).type);
 }
 
 void test_lexer_line_tracking(void) {
-    lexer_init(&lexer, "1==\"a\nb\"  ");
+    lexer_init(&lexer, "1==\"a\\nb\"\n  ");
     lexer_next_token(&lexer);
     Token op = lexer_next_token(&lexer);
     Token string = lexer_next_token(&lexer);
@@ -140,7 +152,7 @@ void test_lexer_line_tracking(void) {
     TEST_ASSERT_EQUAL(TOKEN_EOF, eof.type);
     TEST_ASSERT_EQUAL(0, eof.length);
     TEST_ASSERT_EQUAL(2, eof.line);
-    TEST_ASSERT_EQUAL(5, eof.column);
+    TEST_ASSERT_EQUAL(3, eof.column);
 }
 
 void test_lexer_edge_cases(void) {

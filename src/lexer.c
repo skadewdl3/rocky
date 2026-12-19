@@ -106,11 +106,29 @@ static bool match(Lexer* lexer, char expected) {
 
 // Literal tokens
 static Token string(Lexer* lexer) {
+    while (!is_at_end(lexer) && peek(lexer) != '"' && peek(lexer) != '\n' &&
+           peek(lexer) != '\r') {
+        if (lexer_advance(lexer) != '\\')
+            continue;
 
-    while (peek(lexer) != '"' && !is_at_end(lexer))
+        char escape = peek(lexer);
+        if (escape == '\0' || escape == '\n' || escape == '\r')
+            return error_token(lexer, "Unterminated string!");
         lexer_advance(lexer);
+        if (escape != '\\' && escape != '"' && escape != 'n' && escape != 'r' &&
+            escape != 't' && escape != '0') {
+            while (!is_at_end(lexer) && peek(lexer) != '"' && peek(lexer) != '\n' &&
+                   peek(lexer) != '\r') {
+                if (lexer_advance(lexer) == '\\' && !is_at_end(lexer))
+                    lexer_advance(lexer);
+            }
+            if (peek(lexer) == '"')
+                lexer_advance(lexer);
+            return error_token(lexer, "invalid string escape");
+        }
+    }
 
-    if (is_at_end(lexer))
+    if (peek(lexer) != '"')
         return error_token(lexer, "Unterminated string!");
     lexer_advance(lexer);
     return make_token(lexer, TOKEN_STRING);
@@ -155,20 +173,33 @@ static TokenKind identifier_type(Lexer* lexer) {
         const char* name;
         TokenKind kind;
     } keywords[] = {
+        {"int", TOKEN_TYPE_INT},
+        {"float", TOKEN_TYPE_FLOAT},
+        {"size_t", TOKEN_TYPE_SIZE_T},
+        {"i8", TOKEN_TYPE_I8},
+        {"i16", TOKEN_TYPE_I16},
+        {"i32", TOKEN_TYPE_I32},
+        {"i64", TOKEN_TYPE_I64},
+        {"u8", TOKEN_TYPE_U8},
+        {"u16", TOKEN_TYPE_U16},
+        {"u32", TOKEN_TYPE_U32},
+        {"u64", TOKEN_TYPE_U64},
+        {"usize", TOKEN_TYPE_USIZE},
+        {"f32", TOKEN_TYPE_F32},
+        {"f64", TOKEN_TYPE_F64},
         {"bool", TOKEN_TYPE_BOOL},
         {"break", TOKEN_BREAK},
+        {"as", TOKEN_AS},
         {"continue", TOKEN_CONTINUE},
         {"else", TOKEN_ELSE},
         {"extern", TOKEN_EXTERN},
         {"false", TOKEN_FALSE},
-        {"float", TOKEN_TYPE_FLOAT},
         {"fn", TOKEN_FUNCTION},
         {"for", TOKEN_FOR},
         {"if", TOKEN_IF},
-        {"int", TOKEN_TYPE_INT},
         {"return", TOKEN_RETURN},
-        {"size_t", TOKEN_TYPE_SIZE_T},
         {"string", TOKEN_TYPE_STRING},
+        {"struct", TOKEN_STRUCT},
         {"true", TOKEN_TRUE},
         {"var", TOKEN_VAR},
         {"while", TOKEN_WHILE},
@@ -250,6 +281,15 @@ Token lexer_next_token(Lexer* lexer) {
 
     case '}':
         return make_token(lexer, TOKEN_RBRACE);
+
+    case '.':
+        return make_token(lexer, TOKEN_DOT);
+
+    case '[':
+        return make_token(lexer, TOKEN_LBRACKET);
+
+    case ']':
+        return make_token(lexer, TOKEN_RBRACKET);
 
     case ',':
         return make_token(lexer, TOKEN_COMMA);
