@@ -1,21 +1,22 @@
 #ifndef ROCKY_SYMTABLE_H
 #define ROCKY_SYMTABLE_H
 
+#include <rocky/adt/hashmap.h>
 #include <rocky/parser/nodes.h>
 
-typedef struct {
+typedef struct Symbol Symbol;
+typedef struct SymbolScope SymbolScope;
+
+struct Symbol {
     const Token* name;
     TypeExpr* type;
     Stmt* function; // NULL for variables and parameters.
     int scope_depth;
-} Symbol;
+    Symbol* next_in_scope;
+};
 
-// Entries are in declaration order. Only active scopes are stored.
 typedef struct {
-    Symbol* symbols;
-    size_t count;
-    size_t capacity;
-    int current_depth;
+    SymbolScope* current;
 } SymbolTable;
 
 void init_sym_table(SymbolTable* table);
