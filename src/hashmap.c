@@ -3,17 +3,22 @@
 #include <string.h>
 
 
-/*
- * djb2 string hash function.
- * Converts a string into an unsigned integer hash value.
- */
-static unsigned long hashmap_hash(const char* str) {
+static unsigned long hashmap_hash(HashMapKey key) {
 	unsigned long hash = 5381;
-	int c;
-	while((c = *str++)) {
-		hash = ((hash << 5) + hash) + (unsigned char)c; // hash × 32 + hash + c
+	const unsigned char* bytes = key.data;
+	for (size_t i = 0; i < key.length; i++) {
+		hash = ((hash << 5) + hash) + bytes[i];
 	}
 	return hash;
+}
+
+static int hashmap_key_equal(HashMapKey left, HashMapKey right) {
+	return left.length == right.length &&
+	       (left.length == 0 || memcmp(left.data, right.data, left.length) == 0);
+}
+
+static HashMapKey hashmap_c_string_key(const char* key) {
+	return (HashMapKey){key, key ? strlen(key) : 0};
 }
 
 HashMap* create_hashmap(int capacity) {
@@ -75,9 +80,9 @@ void free_hashmap(HashMap* map)
  * Returns the value associated with a key.
  * Returns NULL if the key is not found.
  */
-void* hashmap_get(HashMap* map, const char* key)
+void* hashmap_get_key(HashMap* map, HashMapKey key)
 {
-	if (!map || !key)
+	if (!map || (!key.data && key.length != 0))
 	{
 		return NULL;
 	}
@@ -90,7 +95,7 @@ void* hashmap_get(HashMap* map, const char* key)
 
 	while (node)
 	{
-		if (strcmp(node->key, key) == 0)
+		if (hashmap_key_equal(node->key, key))
 		{
 			return node->value;
 		}
@@ -101,13 +106,18 @@ void* hashmap_get(HashMap* map, const char* key)
 	return NULL;
 }
 
+void* hashmap_get(HashMap* map, const char* key)
+{
+	return key ? hashmap_get_key(map, hashmap_c_string_key(key)) : NULL;
+}
+
 /*
  * Checks whether a key exists in the hashmap.
  * Returns 1 if found, otherwise 0.
  */
-int hashmap_contains(HashMap* map, const char* key)
+int hashmap_contains_key(HashMap* map, HashMapKey key)
 {
-	if (!map || !key)
+	if (!map || (!key.data && key.length != 0))
 	{
 		return 0;
 	}
@@ -118,7 +128,7 @@ int hashmap_contains(HashMap* map, const char* key)
 
 	while (node)
 	{
-		if (strcmp(node->key, key) == 0)
+		if (hashmap_key_equal(node->key, key))
 		{
 			return 1;
 		}
@@ -129,15 +139,20 @@ int hashmap_contains(HashMap* map, const char* key)
 	return 0;
 }
 
+int hashmap_contains(HashMap* map, const char* key)
+{
+	return key ? hashmap_contains_key(map, hashmap_c_string_key(key)) : 0;
+}
+
 /*
  * Inserts a new key-value pair.
  * If the key already exists, its value is updated.
  */
-void hashmap_set(HashMap* map, const char* key, void* value)
+bool hashmap_set_key(HashMap* map, HashMapKey key, void* value)
 {
-	if (!map || !key)
+	if (!map || (!key.data && key.length != 0))
 	{
-		return;
+		return false;
 	}
 
 	unsigned long h = hashmap_hash(key) % (unsigned long)map->capacity;
@@ -147,10 +162,10 @@ void hashmap_set(HashMap* map, const char* key, void* value)
 	// Update existing key 
 	while (node)
 	{
-		if (strcmp(node->key, key) == 0)
+		if (hashmap_key_equal(node->key, key))
 		{
 			node->value = value;
-			return;
+			return true;
 		}
 
 		node = node->next;
@@ -161,7 +176,7 @@ void hashmap_set(HashMap* map, const char* key, void* value)
 
 	if (!new_node)
 	{
-		return;
+		return false;
 	}
 
 	new_node->key = key;
@@ -171,6 +186,13 @@ void hashmap_set(HashMap* map, const char* key, void* value)
 	map->buckets[h] = new_node;
 
 	map->size++;
+	return true;
+}
+
+void hashmap_set(HashMap* map, const char* key, void* value)
+{
+	if (key)
+		hashmap_set_key(map, hashmap_c_string_key(key), value);
 }
 
 /*
@@ -178,9 +200,9 @@ void hashmap_set(HashMap* map, const char* key, void* value)
  * Returns the associated value if found,
  * otherwise returns NULL.
  */
-void* hashmap_delete(HashMap* map, const char* key)
+void* hashmap_delete_key(HashMap* map, HashMapKey key)
 {
-	if (!map || !key)
+	if (!map || (!key.data && key.length != 0))
 	{
 		return NULL;
 	}
@@ -192,7 +214,7 @@ void* hashmap_delete(HashMap* map, const char* key)
 
 	while (node)
 	{
-		if (strcmp(node->key, key) == 0)
+		if (hashmap_key_equal(node->key, key))
 		{
 			if (prev)
 			{
@@ -216,5 +238,10 @@ void* hashmap_delete(HashMap* map, const char* key)
 	}
 
 	return NULL;
+}
+
+void* hashmap_delete(HashMap* map, const char* key)
+{
+	return key ? hashmap_delete_key(map, hashmap_c_string_key(key)) : NULL;
 }
 
