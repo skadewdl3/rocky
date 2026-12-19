@@ -1,13 +1,13 @@
 #ifndef ROCKY_PASS_LEXER_H
 #define ROCKY_PASS_LEXER_H
 
-#include <rocky/adt/linked_list.h>
 #include <rocky/cli.h>
+#include <rocky/lexer/token.h>
 #include <rocky/pass/pass.h>
 
 typedef struct {
-    LinkedList* tokens;
-    int count;
+    Token* tokens;
+    size_t count;
     int failed;
 } LexerPassResult;
 

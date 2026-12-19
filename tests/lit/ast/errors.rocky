@@ -1,0 +1,19 @@
+// RUN: not %rocky -c 'fn f() { @; }' 2>&1 | FileCheck %s --check-prefix=LEX
+// RUN: not %rocky -c 'fn f() { "oops' 2>&1 | FileCheck %s --check-prefix=STRING
+// RUN: not %rocky -c 'fn f() { for(var i = 0; i < 1; 42 = 1) {} }' 2>&1 | FileCheck %s --check-prefix=TARGET
+// RUN: not %rocky -c 'fn f() { 9223372036854775808; }' 2>&1 | FileCheck %s --check-prefix=RANGE
+// RUN: %rocky --dump-ast -c 'fn f() { -9223372036854775808; 9223372036854775807; 1.5e2; }' | FileCheck %s --check-prefix=VALID
+
+// LEX: lex error at line 1 col 10: unexpected character @
+// STRING: lex error at line 1 col 10: Unterminated string
+// TARGET: parse error{{.*}}expected IDENTIFIER
+// RANGE: parse error{{.*}}integer literal is out of range
+// VALID: -9223372036854775808
+// VALID: 9223372036854775807
+// VALID: 150.000000
+// RUN: %rocky --dump-ast -c 'fn f() { for(var i = 0; i < 3; i++) { if (i) continue; } }' | FileCheck %s --check-prefix=FOR
+// FOR: for
+// FOR: declaration i: int
+// FOR: assignment i
+// FOR: cast to bool
+// FOR: continue

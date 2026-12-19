@@ -34,8 +34,7 @@ tests/
 ├── parser.c            # Unity unit tests for the parser/AST
 └── lit/                # Lit integration tests (.rocky files)
     ├── ast/            # AST dump checks (uses %rocky --dump-ast)
-    └── ir/             # IR generation tests
-        └── add.rocky
+    └── sema/           # Type checks and the Pong sample
 ```
 
 ---
@@ -81,32 +80,20 @@ int main(void) {
 1. Create a .rocky file under tests/lit/.
 2. Add RUN: and CHECK: directives.
 
-- RUN: the command to run. Use `%rocky` for the real rocky binary, or `%parser` for the fake IR helper.
+- RUN: the command to run. Use `%rocky` to invoke the compiler. Use `not %rocky` for a test that must fail.
 - CHECK: what the output should look like.
 
 **Example AST test (tests/lit/ast/ast_binary.rocky):**
 ```
-// RUN: %rocky --dump-ast -c "1 + 2" | FileCheck %s --check-prefix=ADD
+// RUN: %rocky --dump-ast -c "fn main() { 1 + 2; }" | FileCheck %s --check-prefix=ADD
 
-// ADD: +
+// ADD: └── +
 // ADD-NEXT: ├── 1
 // ADD-NEXT: └── 2
 ```
 
-**Example IR test (tests/lit/ir/add.rocky):**
-```llvm
-// RUN: %parser %s | FileCheck %s
-
-// CHECK: define i32 @main()
-// CHECK: %{{.*}} = add i32 2, 3
-// CHECK: ret i32 %{{.*}}
-
-fn main() {
-    return 2 + 3;
-}
-```
-
-CMake fills in `%rocky` and `%parser` with the real paths from your build folder.
+CMake fills in `%rocky` and `%pong` with the paths to the compiler and
+the Pong sample.
 
 ---
 
@@ -132,13 +119,13 @@ pixi run lit
 ```
 To run specific lit tests:
 ```sh
-pixi run lit ir/add   # Runs tests matching lit/ir/add
+pixi run lit sema/frame   # Runs tests matching lit/sema/frame
 ```
 
 ### Test Labels
 Labels are derived from the relative path under tests/:
 - Unity: tests/lexer.c -> lexer
-- Lit: tests/lit/ir/add.rocky -> lit/ir/add
+- Lit: tests/lit/sema/frame.rocky -> lit/sema/frame
 
 ---
 

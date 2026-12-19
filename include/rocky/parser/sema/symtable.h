@@ -1,35 +1,30 @@
 #ifndef ROCKY_SYMTABLE_H
 #define ROCKY_SYMTABLE_H
 
+#include <rocky/adt/hashmap.h>
 #include <rocky/parser/nodes.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
-typedef struct {
-    const char* name;
-    int length;     // length of token
-    TypeExpr* type; // from nodes.h
-    Param* params; // function metadata, type = return type, params = function parameters list
+typedef struct Symbol Symbol;
+typedef struct SymbolScope SymbolScope;
+
+struct Symbol {
+    const Token* name;
+    TypeExpr* type;
+    Stmt* function; // NULL for variables and parameters.
     int scope_depth;
-    bool is_tombstone; // sentinel entry-true if tombstone
-    bool is_function;  // placeholder for now
-} Symbol;
+    Symbol* next_in_scope;
+};
 
 typedef struct {
-    Symbol* symbols;   // array of symbol entries
-    int count;         // no. of key/value pairs currently stored
-    int capacity;      // allocated size of the array
-    int current_depth; // depth of block
+    SymbolScope* current;
 } SymbolTable;
 
-// creates a new, empty hash table
 void init_sym_table(SymbolTable* table);
 void free_sym_table(SymbolTable* table);
 void begin_scope(SymbolTable* table);
 void end_scope(SymbolTable* table);
-bool declare_symbol(SymbolTable* table, const char* name, int length, TypeExpr* type);
-Symbol* resolve_symbol(SymbolTable* table, const char* name, int length);
-void dump_symbol_table(SymbolTable* table);
+bool declare_symbol(SymbolTable* table, const Token* name, TypeExpr* type, Stmt* function);
+Symbol* resolve_symbol(SymbolTable* table, const Token* name);
+void dump_symbol_table(const SymbolTable* table);
 
 #endif

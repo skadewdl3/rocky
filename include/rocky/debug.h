@@ -39,31 +39,9 @@ const char* binary_op_str(BinaryOp op);
  */
 void print_token(Token* token, TokenPrintFlags flags);
 
-/**
- * @brief Prints an expression tree using ASCII connectors.
- * @param expr Root expression to print.
- * @param depth Current depth in the recursion.
- * @param is_last Non-zero if node is last child at its level.
- * @param sibling Bitmask describing ancestor sibling structure.
- */
-void print_expr(const Expr* expr, int depth, int is_last, int sibling);
-
 /** @brief Converts a statement kind to a human-readable display string. */
 const char* stmt_kind_str(StmtKind kind);
 
-/**
- * @brief Prints a type-error diagnostic.
- * @param token Source token, or NULL for diagnostics without a source location.
- * @param format printf-style diagnostic format string.
- */
-void debug_type_error(const Token* token, const char* format, ...);
-
-/**
- * @brief Prints a statement tree using ASCII connectors.
- * @param stmt Root statement to print. Statements linked through next are also printed.
- * @param depth Current depth in the recursion.
- * @param is_last Non-zero if node is last child at its level.
- * @param sibling Bitmask describing ancestor sibling structure.
- */
-void print_stmt(const Stmt* stmt, int depth, int is_last, int sibling);
+/** Prints the checked statement list and its children. */
+void print_stmt(const Stmt* stmt);
 #endif

@@ -55,25 +55,16 @@ int main(int argc, char** argv) {
     hashmap_set(pm->context, ROCKY_CONTEXT_CLI_OPTIONS, &options);
     run_passes(pm);
 
-    int rc = 0;
     InputPassResult* input = hashmap_get(pm->context, ROCKY_CONTEXT_INPUT);
-    if (!input || input->failed) {
-        rc = 1;
-    }
     LexerPassResult* tokens = hashmap_get(pm->context, ROCKY_CONTEXT_TOKENS);
-    if (tokens && tokens->failed) {
-        rc = 1;
-    }
     Sema* sema = hashmap_get(pm->context, ROCKY_CONTEXT_SEMA);
-    if (sema && sema->errors) {
-        rc = 1;
-    }
+    int rc = !sema || sema->errors ? 1 : 0;
 
     if (sema) {
         free_sema(sema);
     }
     if (tokens) {
-        free_linked_list(tokens->tokens);
+        free(tokens->tokens);
     }
     if (input) {
         free(input->owned_source);

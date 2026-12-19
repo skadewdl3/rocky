@@ -20,6 +20,8 @@ typedef struct {
     int line;
     /** @brief Current 1-based column in source. */
     int column;
+    int start_line;
+    int start_column;
 } Lexer;
 
 /**

@@ -7,6 +7,7 @@
 #include <argparse/argparse.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int count_inline_code(struct argparse* parser, const struct argparse_option* option) {
     (void)parser;
@@ -28,10 +29,12 @@ static char* read_file(const char* path) {
         return NULL;
     }
 
-    fseek(file, 0, SEEK_END);
+    if (fseek(file, 0, SEEK_END) != 0) {
+        fclose(file);
+        return NULL;
+    }
     long size = ftell(file);
-    fseek(file, 0, SEEK_SET);
-    if (size < 0) {
+    if (size < 0 || fseek(file, 0, SEEK_SET) != 0) {
         fclose(file);
         return NULL;
     }
@@ -44,6 +47,10 @@ static char* read_file(const char* path) {
 
     size_t bytes_read = fread(source, 1, (size_t)size, file);
     fclose(file);
+    if (bytes_read != (size_t)size || memchr(source, 0, bytes_read)) {
+        free(source);
+        return NULL;
+    }
     source[bytes_read] = '\0';
     return source;
 }
