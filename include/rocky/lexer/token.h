@@ -4,12 +4,20 @@
 #include <stddef.h>
 
 typedef enum {
-    /*Literal Types */
-    TOKEN_TYPE_INT,
-    TOKEN_TYPE_FLOAT,
-    TOKEN_TYPE_STRING,
+    /* Built-in types */
+    TOKEN_TYPE_I8,
+    TOKEN_TYPE_I16,
+    TOKEN_TYPE_I32,
+    TOKEN_TYPE_I64,
+    TOKEN_TYPE_U8,
+    TOKEN_TYPE_U16,
+    TOKEN_TYPE_U32,
+    TOKEN_TYPE_U64,
+    TOKEN_TYPE_USIZE,
+    TOKEN_TYPE_F32,
+    TOKEN_TYPE_F64,
     TOKEN_TYPE_BOOL,
-    TOKEN_TYPE_SIZE_T,
+    TOKEN_TYPE_STRING,
     /*  Literals  */
     TOKEN_INT,
     TOKEN_FLOAT,
@@ -18,7 +26,9 @@ typedef enum {
     /*  Identifiers  */
     TOKEN_IDENTIFIER,
     TOKEN_VAR,
+    TOKEN_AS,
     TOKEN_EXTERN,
+    TOKEN_STRUCT,
     TOKEN_ELSE,
     TOKEN_IF,
     TOKEN_RETURN,
@@ -59,6 +69,9 @@ typedef enum {
 
     /*  Parentheses and Grouping  */
     TOKEN_COMMA,
+    TOKEN_DOT,
+    TOKEN_LBRACKET,
+    TOKEN_RBRACKET,
     TOKEN_LPAREN,
     TOKEN_RPAREN,
     TOKEN_LBRACE,

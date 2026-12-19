@@ -1,0 +1,12 @@
+// RUN: not %rocky 2>&1 | FileCheck %s --check-prefix=MISSING
+// RUN: not %rocky "%s.nonexistent" 2>&1 | FileCheck %s --check-prefix=FILE
+// RUN: not %rocky -c "fn f() {}" -c "fn g() {}" 2>&1 | FileCheck %s --check-prefix=INLINE
+// RUN: not %rocky --unknown -c "fn f() {}" 2>&1 | FileCheck %s --check-prefix=OPTION
+// RUN: %rocky -c "" --dump-tokens | FileCheck %s --check-prefix=EMPTY
+
+// MISSING: error: no input provided
+// FILE: error: cannot read file
+// INLINE: error: -c provided more than once
+// OPTION: error: unknown option
+// OPTION-NEXT: Usage:
+// EMPTY: EOF
