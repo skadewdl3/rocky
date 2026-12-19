@@ -1,7 +1,12 @@
-extern fn PongOpen(width: int, height: int, title: string);
-extern fn PongMove(player: int): int;
-extern fn PongBeginFrame();
-extern fn PongDrawBox(x: int, y: int, width: int, height: int);
+extern struct Color { r: u8, g: u8, b: u8, a: u8 };
+
+extern fn InitWindow(width: i32, height: i32, title: string);
+extern fn SetTargetFPS(fps: i32);
+extern fn IsKeyDown(key: i32): bool;
+extern fn GetColor(rgba: u32): Color;
+extern fn BeginDrawing();
+extern fn ClearBackground(color: Color);
+extern fn DrawRectangle(x: i32, y: i32, width: i32, height: i32, color: Color);
 extern fn EndDrawing();
 extern fn WindowShouldClose(): bool;
 extern fn CloseWindow();
@@ -14,10 +19,19 @@ fn main() {
     var vx = 5;
     var vy = 3;
 
-    PongOpen(800, 460, "Rocky Pong");
+    // KeyboardKey values from raylib.h.
+    var key_w = 87;
+    var key_s = 83;
+    var key_up = 265;
+    var key_down = 264;
+    var black = GetColor(255);
+    var white = GetColor(4294967295);
+
+    InitWindow(800, 460, "Rocky Pong");
+    SetTargetFPS(60);
     while (!WindowShouldClose()) {
-        left = move_paddle(left, PongMove(1));
-        right = move_paddle(right, PongMove(2));
+        left = move_paddle(left, paddle_direction(key_w, key_s));
+        right = move_paddle(right, paddle_direction(key_up, key_down));
 
         x += vx;
         y += vy;
@@ -33,18 +47,26 @@ fn main() {
             vx = -vx;
         }
 
-        PongBeginFrame();
-        PongDrawBox(24, left, 12, 70);
-        PongDrawBox(764, right, 12, 70);
-        PongDrawBox(x, y, 12, 12);
+        BeginDrawing();
+        ClearBackground(black);
+        DrawRectangle(24, left, 12, 70, white);
+        DrawRectangle(764, right, 12, 70, white);
+        DrawRectangle(x, y, 12, 12, white);
         EndDrawing();
     }
     CloseWindow();
 }
 
-fn move_paddle(y: int, direction: int): int {
+fn move_paddle(y: i32, direction: i32): i32 {
     var next = y + direction * 5;
     if (next < 0) return 0;
     if (next > 390) return 390;
     return next;
+}
+
+fn paddle_direction(up: i32, down: i32): i32 {
+    var direction = 0;
+    if (IsKeyDown(up)) direction -= 1;
+    if (IsKeyDown(down)) direction += 1;
+    return direction;
 }
