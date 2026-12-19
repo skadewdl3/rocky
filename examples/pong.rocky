@@ -1,7 +1,7 @@
-extern fn PongOpen(width: int, height: int, title: string);
-extern fn PongMove(player: int): int;
+extern fn PongOpen(width: i32, height: i32, title: string);
+extern fn PongMove(player: i32): i32;
 extern fn PongBeginFrame();
-extern fn PongDrawBox(x: int, y: int, width: int, height: int);
+extern fn PongDrawBox(x: i32, y: i32, width: i32, height: i32);
 extern fn EndDrawing();
 extern fn WindowShouldClose(): bool;
 extern fn CloseWindow();
@@ -42,7 +42,7 @@ fn main() {
     CloseWindow();
 }
 
-fn move_paddle(y: int, direction: int): int {
+fn move_paddle(y: i32, direction: i32): i32 {
     var next = y + direction * 5;
     if (next < 0) return 0;
     if (next > 390) return 390;
