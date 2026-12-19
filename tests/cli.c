@@ -51,6 +51,8 @@ void test_dump_flags(void) {
     RockyCliParseStatus status = parse_with_passes(4, argv, &options, errbuf, sizeof(errbuf));
 
     TEST_ASSERT_EQUAL(ROCKY_CLI_PARSE_OK, status);
+    TEST_ASSERT_TRUE(options.dump_tokens);
+    TEST_ASSERT_TRUE(options.dump_ast);
 }
 
 void test_conflicting_inputs(void) {
