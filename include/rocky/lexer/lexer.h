@@ -50,9 +50,9 @@ void lexer_init(Lexer* lexer, const char* source);
  * @param lexer Lexer state to advance.
  * @return The next token, including its kind, text slice, and source location.
  *
- * Call this function again after each token. It returns @c TOKEN_EOF after the
- * source ends. It returns @c TOKEN_ERROR when the input contains a malformed
- * literal, and @c TOKEN_INVALID for an unsupported character.
+ * Call this function again after each token. It returns @ref TOKEN_EOF after
+ * the source ends. It returns @ref TOKEN_ERROR when the input contains a
+ * malformed literal, and @ref TOKEN_INVALID for an unsupported character.
  */
 Token lexer_next_token(Lexer* lexer);
 
