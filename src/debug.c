@@ -29,7 +29,7 @@ static int use_color(void) {
 }
 #endif
 
-/** @copydoc token_type_str */
+/** @brief Returns the display name for a token kind. */
 const char* token_type_str(TokenKind type) {
     TypeKind builtin = builtin_type_from_token(type);
     if (builtin != TYPE_ERROR)
@@ -163,7 +163,7 @@ const char* token_type_str(TokenKind type) {
     }
 }
 
-/** @copydoc print_token */
+/** @brief Prints selected token details for compiler diagnostics. */
 void print_token(Token* token, TokenPrintFlags flags) {
     // Null guard
     if (!token) {
@@ -199,7 +199,7 @@ void print_token(Token* token, TokenPrintFlags flags) {
     printf("\n");
 }
 
-/** @copydoc unary_op_str */
+/** @brief Returns the source spelling or label for a unary operation. */
 const char* unary_op_str(UnaryOp op) {
     switch (op) {
     case UNOP_NEG:
@@ -217,7 +217,7 @@ const char* unary_op_str(UnaryOp op) {
     }
 }
 
-/** @copydoc datatype_str */
+/** @brief Returns the source name for a type kind. */
 const char* datatype_str(TypeKind t) {
     switch (t) {
     case TYPE_I8:
@@ -261,7 +261,7 @@ const char* datatype_str(TypeKind t) {
     }
 }
 
-/** @copydoc binary_op_str */
+/** @brief Returns the source spelling for a binary operation. */
 const char* binary_op_str(BinaryOp op) {
     switch (op) {
 
@@ -314,7 +314,7 @@ const char* binary_op_str(BinaryOp op) {
     }
 }
 
-/** @copydoc stmt_kind_str */
+/** @brief Returns a readable name for a statement kind. */
 const char* stmt_kind_str(StmtKind kind) {
     switch (kind) {
     case STMT_EXPR:
@@ -346,9 +346,10 @@ const char* stmt_kind_str(StmtKind kind) {
     }
 }
 
+/** Branch position used to draw one node in the AST tree view. */
 typedef struct TreeBranch {
-    const struct TreeBranch* parent;
-    bool last;
+    const struct TreeBranch* parent; /**< Parent branch in the tree walk. */
+    bool last;                       /**< True when this is the last child. */
 } TreeBranch;
 
 static void print_ancestors(const TreeBranch* branch) {

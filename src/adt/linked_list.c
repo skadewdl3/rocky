@@ -20,6 +20,7 @@ static LinkedListNode *node_at(LinkedList *ll, int index) {
     return cur;
 }
 
+/** @brief Allocates an empty list structure. */
 LinkedList *create_linked_list(void) {
     LinkedList *ll = malloc(sizeof(LinkedList));
     if (!ll) {
@@ -30,6 +31,7 @@ LinkedList *create_linked_list(void) {
     return ll;
 }
 
+/** @brief Walks the node chain and releases every node. */
 void free_linked_list(LinkedList *ll) {
     if (!ll) {
         return;
@@ -45,6 +47,7 @@ void free_linked_list(LinkedList *ll) {
     free(ll);
 }
 
+/** @brief Walks to an index and returns that node's value. */
 void *linked_list_get(LinkedList *ll, int index) {
     LinkedListNode *node = node_at(ll, index);
     if (!node) {
@@ -53,6 +56,7 @@ void *linked_list_get(LinkedList *ll, int index) {
     return node->data;
 }
 
+/** @brief Adds a new node after the current tail. */
 void linked_list_append(LinkedList *ll, void *data) {
     if (!ll) {
         return;
@@ -77,6 +81,7 @@ void linked_list_append(LinkedList *ll, void *data) {
     ll->length++;
 }
 
+/** @brief Links a new node before the node at the requested index. */
 void linked_list_insert(LinkedList *ll, void *data, int index) {
     if (!ll || index < 0 || index > ll->length) {
         return;
@@ -99,6 +104,7 @@ void linked_list_insert(LinkedList *ll, void *data, int index) {
     ll->length++;
 }
 
+/** @brief Deletes the tail node and returns its value. */
 void *linked_list_pop(LinkedList *ll) {
     if (!ll || ll->length == 0) {
         return NULL;
@@ -106,6 +112,7 @@ void *linked_list_pop(LinkedList *ll) {
     return linked_list_delete(ll, ll->length - 1);
 }
 
+/** @brief Unlinks a node, frees the node, and returns its value. */
 void *linked_list_delete(LinkedList *ll, int index) {
     if (!ll || index < 0 || index >= ll->length) {
         return NULL;

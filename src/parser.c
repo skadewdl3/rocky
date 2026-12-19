@@ -106,9 +106,10 @@ static void enter_rule(Parser* p) {
 
 /* ── Binding powers ──────────────────────────────────────── */
 
+/** Left and right binding powers for one infix operator. */
 typedef struct {
-    int lbp;
-    int rbp;
+    int lbp; /**< Minimum binding power for the left operand. */
+    int rbp; /**< Minimum binding power for the right operand. */
 } BP;
 
 static BP infix_bp(TokenKind k) {

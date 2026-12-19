@@ -21,8 +21,10 @@
 #include <rocky/parser/ast.h>
 #include <stdbool.h>
 
+/** A function with no arguments and no return value. */
 typedef void VoidFunc(void);
 
+/** One LLVM module managed by the JIT context. */
 typedef struct JITModule JITModule;
 /** @brief Mutable LLVM module tracked by the JIT context. */
 struct JITModule {
@@ -32,6 +34,7 @@ struct JITModule {
     LLVMOrcThreadSafeModuleRef threadsafe_handle;
 };
 
+/** State shared by module creation, submission, and symbol lookup. */
 typedef struct JITContext JITContext;
 /** @brief Global JIT state for one runtime session. */
 struct JITContext {

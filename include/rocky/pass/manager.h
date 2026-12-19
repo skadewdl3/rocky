@@ -19,11 +19,11 @@
  * whole pipeline should be made with @c arena.
  */
 struct PassManager {
-    Arena arena;
-    Pass* passes;
-    size_t pass_count;
-    size_t pass_capacity;
-    HashMap* context;
+    Arena arena;             /**< Storage shared by passes for pipeline-lifetime data. */
+    Pass* passes;            /**< Registered pass functions, in run order. */
+    size_t pass_count;       /**< Number of registered passes. */
+    size_t pass_capacity;    /**< Allocated pass slots. */
+    HashMap* context;        /**< String-keyed values shared between pass stages. */
 };
 
 /** Creates an empty pass manager. Returns NULL when allocation fails. */

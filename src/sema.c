@@ -87,9 +87,10 @@ static void check_record(Sema* sema, Stmt* stmt) {
     }
 }
 
+/** Parent chain used to detect recursive by-value struct fields. */
 typedef struct RecordPath {
-    const struct RecordPath* parent;
-    const Stmt* record;
+    const struct RecordPath* parent; /**< Next enclosing struct check. */
+    const Stmt* record;              /**< Struct declaration checked here. */
 } RecordPath;
 
 static void check_record_layout(Sema* sema, Stmt* record, const RecordPath* path,
