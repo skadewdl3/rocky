@@ -14,9 +14,9 @@
 /**
  * Owns the ordered pass pipeline and the state shared between its passes.
  *
- * Values placed in @ref context are owned by their producer. The manager owns
+ * Values placed in @c context are owned by their producer. The manager owns
  * neither those values nor their keys; allocations intended to live for the
- * whole pipeline should be made with @ref arena.
+ * whole pipeline should be made with @c arena.
  */
 struct PassManager {
     Arena arena;

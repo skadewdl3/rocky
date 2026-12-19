@@ -1,3 +1,7 @@
+/** @defgroup Core Compiler core
+ * @brief Run compiler passes and share state between them.
+ */
+
 /**
  * @file pass.h
  * @brief Compiler pass definition.

@@ -5,6 +5,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/** @defgroup Parser Parsing and semantic analysis
+ * @brief Turn source tokens into checked syntax trees.
+ */
+
 /** @file ast.h
  * @brief Type and expression nodes shared by the parser and semantic checker.
  * @ingroup Parser
@@ -107,7 +111,7 @@ typedef struct FieldInit {
     Token name;              /**< Field name from source text. */
     Expr* value;              /**< Expression assigned to this field. */
     const Param* field;       /**< Resolved field declaration, set by sema. */
-    struct FieldInit* next;
+    struct FieldInit* next;  /**< Next field value, or NULL. */
 } FieldInit;
 
 /**
@@ -124,6 +128,7 @@ struct Expr {
     const TypeExpr* type;  /**< Inferred or checked type; set by sema. */
     bool is_place;         /**< True when this expression refers to writable storage. */
 
+    /** Data for the expression form selected by @p kind. */
     union {
         struct {
             uint64_t magnitude; /**< Absolute value before contextual typing. */

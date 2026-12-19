@@ -1,3 +1,7 @@
+/** @defgroup Debug Debugging and diagnostics
+ * @brief Inspect tokens, syntax trees, and semantic state.
+ */
+
 /**
  * @file debug.h
  * @brief Diagnostic tools and AST printers.

@@ -8,7 +8,7 @@
 /**
  * @brief Parser state for a token stream.
  *
- * The token stream must end with @ref TOKEN_EOF and stay alive until parsing
+ * The token stream must end with @c TOKEN_EOF and stay alive until parsing
  * ends. Nodes are allocated from @p arena. A parse error marks @p failed and
  * stops the current parse without exiting the process.
  */

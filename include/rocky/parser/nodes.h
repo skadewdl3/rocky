@@ -47,6 +47,7 @@ typedef struct Stmt {
     StmtKind kind;       /**< Which statement form is stored below. */
     Token token;         /**< Source token used for diagnostics. */
     struct Stmt* next;   /**< Next statement in this list, or NULL. */
+    /** Child nodes for the statement form selected by @p kind. */
     union {
         struct {
             TypeExpr* type; /**< Optional declared type, or NULL for inference. */
@@ -108,6 +109,7 @@ typedef struct Stmt {
 struct TypeExpr {
     TypeKind kind; /**< Primitive kind or aggregate type category. */
 
+    /** Type details for pointer, struct, and array types. */
     union {
         struct {
             TypeExpr* base; /**< Type pointed to. */
