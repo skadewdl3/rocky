@@ -28,10 +28,6 @@ typedef enum {
     TOKEN_TYPE_BOOL,
     TOKEN_TYPE_STRING,
 
-    /* Temporary names for the parser in the next stack layer. */
-    TOKEN_TYPE_INT,
-    TOKEN_TYPE_FLOAT,
-    TOKEN_TYPE_SIZE_T,
     /** @} */
 
     /** @name Literal values
