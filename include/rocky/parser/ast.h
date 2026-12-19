@@ -5,152 +5,173 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* ── Types ────────────────────────────────────────────────── */
+/** @file ast.h
+ * @brief Type and expression nodes shared by the parser and semantic checker.
+ * @ingroup Parser
+ *
+ * The parser records source structure in these nodes. Semantic analysis then
+ * fills in resolved types and bindings. This separation lets students inspect
+ * syntax before they study type checking.
+ */
 
+/** @brief Kinds of values and types in Rocky. */
 typedef enum {
-    TYPE_I8,
-    TYPE_I16,
-    TYPE_I32,
-    TYPE_I64,
-    TYPE_U8,
-    TYPE_U16,
-    TYPE_U32,
-    TYPE_U64,
-    TYPE_USIZE,
-    TYPE_F32,
-    TYPE_F64,
-    TYPE_BOOL,
-    TYPE_STRING,
-    TYPE_VOID,
-    TYPE_POINTER,
-    TYPE_RECORD,
-    TYPE_ARRAY,
-    TYPE_FUNCTION,
-    TYPE_ERROR
+    TYPE_I8,      /**< Signed 8-bit integer. */
+    TYPE_I16,     /**< Signed 16-bit integer. */
+    TYPE_I32,     /**< Signed 32-bit integer. */
+    TYPE_I64,     /**< Signed 64-bit integer. */
+    TYPE_U8,      /**< Unsigned 8-bit integer. */
+    TYPE_U16,     /**< Unsigned 16-bit integer. */
+    TYPE_U32,     /**< Unsigned 32-bit integer. */
+    TYPE_U64,     /**< Unsigned 64-bit integer. */
+    TYPE_USIZE,   /**< Unsigned integer used for sizes and array indexes. */
+    TYPE_F32,     /**< 32-bit floating-point number. */
+    TYPE_F64,     /**< 64-bit floating-point number. */
+    TYPE_BOOL,    /**< Boolean value: true or false. */
+    TYPE_STRING,  /**< String value. */
+    TYPE_VOID,    /**< No value, used for function results. */
+    TYPE_POINTER, /**< Address of a value. */
+    TYPE_RECORD,  /**< User-defined struct type. */
+    TYPE_ARRAY,   /**< Fixed-length array; it does not decay to a pointer. */
+    TYPE_FUNCTION,/**< Function type. */
+    TYPE_ERROR    /**< Error marker used to continue checking after a failure. */
 } TypeKind;
 
-/* ── Operators ────────────────────────────────────────────── */
-
+/** @brief Unary operations stored in the syntax tree. */
 typedef enum {
-    UNOP_NEG,
-    UNOP_BITNOT,
-    UNOP_LOGICNOT,
-    UNOP_ADDRESS,
-    UNOP_DEREF,
+    UNOP_NEG,     /**< Numeric negation: `-value`. */
+    UNOP_BITNOT,  /**< Bitwise complement: `~value`. */
+    UNOP_LOGICNOT,/**< Boolean negation: `!value`. */
+    UNOP_ADDRESS, /**< Address of a place: `&value`. */
+    UNOP_DEREF,   /**< Value at a pointer: `*pointer`. */
 } UnaryOp;
 
+/** @brief Binary operations stored in the syntax tree. */
 typedef enum {
-    BINOP_ADD,
-    BINOP_SUB,
-    BINOP_MUL,
-    BINOP_DIV,
-    BINOP_MOD,
-    BINOP_BAND,
-    BINOP_BOR,
-    BINOP_BXOR,
-    BINOP_SHL,
-    BINOP_SHR,
-    BINOP_EQ,
-    BINOP_NEQ,
-    BINOP_LT,
-    BINOP_GT,
-    BINOP_LE,
-    BINOP_GE,
-    BINOP_AND,
-    BINOP_OR,
+    BINOP_ADD,  /**< Addition: `left + right`. */
+    BINOP_SUB,  /**< Subtraction: `left - right`. */
+    BINOP_MUL,  /**< Multiplication: `left * right`. */
+    BINOP_DIV,  /**< Division: `left / right`. */
+    BINOP_MOD,  /**< Remainder: `left % right`. */
+    BINOP_BAND, /**< Bitwise AND: `left & right`. */
+    BINOP_BOR,  /**< Bitwise OR: `left | right`. */
+    BINOP_BXOR, /**< Bitwise XOR: `left ^ right`. */
+    BINOP_SHL,  /**< Left shift: `left << right`. */
+    BINOP_SHR,  /**< Right shift: `left >> right`. */
+    BINOP_EQ,   /**< Equality comparison: `left == right`. */
+    BINOP_NEQ,  /**< Inequality comparison: `left != right`. */
+    BINOP_LT,   /**< Less-than comparison. */
+    BINOP_GT,   /**< Greater-than comparison. */
+    BINOP_LE,   /**< Less-than-or-equal comparison. */
+    BINOP_GE,   /**< Greater-than-or-equal comparison. */
+    BINOP_AND,  /**< Short-circuit boolean AND: `left && right`. */
+    BINOP_OR,   /**< Short-circuit boolean OR: `left || right`. */
 } BinaryOp;
 
-/* ── AST node ─────────────────────────────────────────────── */
-
+/** Expression in the parsed program. */
 typedef struct Expr Expr;
+/** Type syntax, later linked to a declared type where needed. */
 typedef struct TypeExpr TypeExpr;
+/** Function parameter or struct field declaration. */
 typedef struct Param Param;
 
+/** @brief Expression forms that the parser can build. */
 typedef enum {
-    EXPR_INT_LIT,
-    EXPR_FLOAT_LIT,
-    EXPR_BOOL_LIT,
-    EXPR_STRING_LIT,
+    EXPR_INT_LIT,   /**< Integer literal, kept unsigned until its type is known. */
+    EXPR_FLOAT_LIT, /**< Floating-point literal. */
+    EXPR_BOOL_LIT,  /**< `true` or `false`. */
+    EXPR_STRING_LIT,/**< String literal. */
 
-    EXPR_IDENT,
-    EXPR_UNARY,
-    EXPR_BINARY,
-    EXPR_CAST,
-    EXPR_CALL,
-    EXPR_ARRAY,
-    EXPR_RECORD,
-    EXPR_FIELD,
-    EXPR_INDEX
+    EXPR_IDENT,  /**< Name that semantic analysis resolves to a declaration. */
+    EXPR_UNARY,  /**< One-operand operation, including address and dereference. */
+    EXPR_BINARY, /**< Two-operand operation. */
+    EXPR_CAST,   /**< Explicit cast written with `as`. */
+    EXPR_CALL,   /**< Function call. */
+    EXPR_ARRAY,  /**< Fixed-size array literal. */
+    EXPR_RECORD, /**< Struct literal. */
+    EXPR_FIELD,  /**< Struct field access with `.`. */
+    EXPR_INDEX   /**< Array or pointer indexing with `[]`. */
 } ExprKind;
 
+/** Linked list of expressions, used for arguments and array elements. */
 typedef struct ExprList ExprList;
 
+/** One expression and the next expression in a list. */
 struct ExprList {
-    Expr* expr;
-    ExprList* next;
+    Expr* expr;      /**< Current expression. */
+    ExprList* next;  /**< Next list node, or NULL at the end. */
 };
 
+/** One named field value in a struct literal. */
 typedef struct FieldInit {
-    Token name;
-    Expr* value;
-    const Param* field;
+    Token name;              /**< Field name from source text. */
+    Expr* value;              /**< Expression assigned to this field. */
+    const Param* field;       /**< Resolved field declaration, set by sema. */
     struct FieldInit* next;
 } FieldInit;
 
+/**
+ * @brief Parsed expression plus information added by semantic analysis.
+ *
+ * The @p token points to the source construct. Semantic analysis sets @p type
+ * and @p is_place. A place names writable storage, such as a variable or an
+ * array element. This distinction lets the checker reject `&1` and assignment
+ * to a temporary value.
+ */
 struct Expr {
-    ExprKind kind;
-    Token token;
-    const TypeExpr* type; // Set by semantic analysis.
-    bool is_place;        // True when the expression refers to writable storage.
+    ExprKind kind;         /**< Which union member describes this expression. */
+    Token token;           /**< Source token used for diagnostics. */
+    const TypeExpr* type;  /**< Inferred or checked type; set by sema. */
+    bool is_place;         /**< True when this expression refers to writable storage. */
 
     union {
         struct {
-            uint64_t magnitude;
-            bool negative;
+            uint64_t magnitude; /**< Absolute value before contextual typing. */
+            bool negative;      /**< True when source has a leading minus. */
         } integer;
-        double fval;
-        int bval;
+        double fval;            /**< Floating-point value. */
+        int bval;               /**< Boolean value, stored as zero or one. */
 
-        const Token* binding; // Identifier declaration, stable after scope exit.
+        const Token* binding;   /**< Resolved declaration for an identifier. */
 
         struct {
-            UnaryOp op;
-            Expr* operand;
+            UnaryOp op;         /**< Operation to apply. */
+            Expr* operand;      /**< The single input expression. */
         } unary;
 
         struct {
-            BinaryOp op;
-            Expr* lhs;
-            Expr* rhs;
+            BinaryOp op;        /**< Operation to apply. */
+            Expr* lhs;          /**< Left input expression. */
+            Expr* rhs;          /**< Right input expression. */
         } binary;
 
         struct {
-            TypeKind to;
-            Expr* operand;
+            TypeKind to;        /**< Destination type written after `as`. */
+            Expr* operand;      /**< Value being converted. */
         } cast;
 
         struct {
-            Expr* callee;
-            ExprList* args;
+            Expr* callee;       /**< Expression that names the function. */
+            ExprList* args;     /**< Call arguments in source order. */
         } call;
 
-        ExprList* elements;
-        FieldInit* fields;
+        ExprList* elements;     /**< Array elements in source order. */
+        FieldInit* fields;      /**< Values in a struct literal. */
 
         struct {
-            Expr* base;
-            Token name;
-            const Param* field;
+            Expr* base;         /**< Struct expression being accessed. */
+            Token name;         /**< Field name from source. */
+            const Param* field; /**< Resolved field declaration, set by sema. */
         } field;
 
         struct {
-            Expr* base;
-            Expr* index;
+            Expr* base;         /**< Array or pointer expression. */
+            Expr* index;        /**< Index expression, required to have type usize. */
         } subscript;
 
         struct {
-            const char* start;
-            int len;
+            const char* start;  /**< First byte of the string contents. */
+            int len;            /**< Number of bytes in the string contents. */
         } str;
     } as;
 };
