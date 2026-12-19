@@ -3,6 +3,7 @@
 #include <rocky/parser/type/typeinfer.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 void init_sema(Sema* sema, Arena* arena) {
     *sema = (Sema){.arena = arena};
@@ -29,10 +30,108 @@ static void declare(Sema* sema, Token* name, TypeExpr* type, Stmt* function) {
                    name->start);
 }
 
+bool same_name(const Token* left, const Token* right) {
+    return left->length == right->length && memcmp(left->start, right->start, left->length) == 0;
+}
+
+Stmt* find_record(const Sema* sema, const Token* name) {
+    for (Stmt* stmt = sema->program; stmt; stmt = stmt->next) {
+        if (stmt->kind == STMT_STRUCT && same_name(name, &stmt->defi.record_stmt.name))
+            return stmt;
+    }
+    return NULL;
+}
+
+static TypeExpr* resolve_type(Sema* sema, TypeExpr* type) {
+    TypeExpr* base = type;
+    while (base->kind == TYPE_POINTER || base->kind == TYPE_ARRAY)
+        base = base->kind == TYPE_POINTER ? base->defi.pointer.base : base->defi.array.element;
+    if (base->kind == TYPE_RECORD) {
+        Token* name = &base->defi.record.name;
+        base->defi.record.declaration = find_record(sema, name);
+        if (!base->defi.record.declaration) {
+            sema_error(sema, name, "unknown type '%.*s'", (int)name->length, name->start);
+            return primitive_type(TYPE_ERROR);
+        }
+    }
+    return type;
+}
+
+static bool c_field_type(const TypeExpr* type) {
+    while (type->kind == TYPE_ARRAY)
+        type = type->defi.array.element;
+    return sema_type_is_numeric(type) || type->kind == TYPE_BOOL || type->kind == TYPE_POINTER ||
+           (type->kind == TYPE_RECORD && type->defi.record.declaration->defi.record_stmt.external);
+}
+
+static void check_record(Sema* sema, Stmt* stmt) {
+    Token* name = &stmt->defi.record_stmt.name;
+    if (find_record(sema, name) != stmt)
+        sema_error(sema, name, "duplicate struct '%.*s'", (int)name->length, name->start);
+    Param* fields = stmt->defi.record_stmt.fields;
+    if (!fields)
+        sema_error(sema, name, "%s requires at least one field",
+                   stmt->defi.record_stmt.external ? "extern struct" : "struct");
+    for (Param* field = fields; field; field = field->next) {
+        field->type = resolve_type(sema, field->type);
+        if (stmt->defi.record_stmt.external && field->type->kind != TYPE_ERROR &&
+            !c_field_type(field->type))
+            sema_error(sema, &field->name, "extern struct fields require C-compatible types");
+        for (const Param* previous = fields; previous != field; previous = previous->next) {
+            if (same_name(&previous->name, &field->name)) {
+                sema_error(sema, &field->name, "duplicate struct field '%.*s'",
+                           (int)field->name.length, field->name.start);
+                break;
+            }
+        }
+    }
+}
+
+typedef struct RecordPath {
+    const struct RecordPath* parent;
+    const Stmt* record;
+} RecordPath;
+
+static void check_record_layout(Sema* sema, Stmt* record, const RecordPath* path,
+                                const Token* field_name) {
+    if (record->defi.record_stmt.layout_checked)
+        return;
+    unsigned depth = 0;
+    for (const RecordPath* entry = path; entry; entry = entry->parent) {
+        if (entry->record == record) {
+            sema_error(sema, field_name, "recursive struct field by value");
+            return;
+        }
+        // shortcut: cap by-value nesting until layout checking uses an explicit stack.
+        if (++depth == 128) {
+            sema_error(sema, field_name, "struct layout is nested too deeply");
+            return;
+        }
+    }
+    RecordPath here = {path, record};
+    for (const Param* field = record->defi.record_stmt.fields; field; field = field->next) {
+        const TypeExpr* type = field->type;
+        while (type->kind == TYPE_ARRAY)
+            type = type->defi.array.element;
+        if (type->kind == TYPE_RECORD)
+            check_record_layout(sema, type->defi.record.declaration, &here, &field->name);
+    }
+    record->defi.record_stmt.layout_checked = true;
+}
+
+static void check_extern_signature(Sema* sema, TypeExpr* type, const Token* token) {
+    if (type->kind == TYPE_ARRAY)
+        sema_error(sema, token, "extern functions cannot take or return arrays by value");
+    else if (type->kind == TYPE_RECORD && !type->defi.record.declaration->defi.record_stmt.external)
+        sema_error(sema, token, "extern functions require extern struct types by value");
+}
+
 static void check_declaration(Sema* sema, Stmt* stmt) {
     Expr** value = &stmt->defi.declaration_stmt.expr;
     TypeExpr* type = stmt->defi.declaration_stmt.type;
     if (type) {
+        type = resolve_type(sema, type);
+        stmt->defi.declaration_stmt.type = type;
         check_value(sema, value, type, "cannot initialize variable");
     } else {
         type = infer_expr(sema, *value);
@@ -83,18 +182,31 @@ static bool check_stmt(Sema* sema, Stmt* stmt) {
         check_declaration(sema, stmt);
         break;
     case STMT_ASSIGN: {
-        Token* name = &stmt->defi.assign_stmt.name;
-        Symbol* target = resolve_symbol(&sema->table, name);
-        if (!target)
-            sema_error(sema, name, "variable '%.*s' is not declared", (int)name->length,
-                       name->start);
-        else if (target->function)
-            sema_error(sema, name, "cannot assign to function '%.*s'", (int)name->length,
-                       name->start);
-        else {
-            stmt->defi.assign_stmt.binding = target->name;
-            check_value(sema, &stmt->defi.assign_stmt.value, target->type, "cannot assign value");
+        Expr* target = stmt->defi.assign_stmt.target;
+        if (target->kind == EXPR_IDENT) {
+            Symbol* entry = resolve_symbol(&sema->table, &target->token);
+            if (entry && entry->function) {
+                sema_error(sema, &target->token, "cannot assign to function '%.*s'",
+                           (int)target->token.length, target->token.start);
+                break;
+            }
         }
+
+        TypeExpr* type = infer_expr(sema, target);
+        if (type->kind == TYPE_ERROR)
+            break;
+        if (!target->is_place) {
+            sema_error(sema, &target->token, "assignment requires writable storage");
+            break;
+        }
+        if (stmt->defi.assign_stmt.op != TOKEN_EQUAL && !sema_type_is_numeric(type)) {
+            sema_error(sema, &stmt->token, "%s",
+                       type->kind == TYPE_POINTER
+                           ? "pointer arithmetic is not allowed"
+                           : "compound assignment requires a numeric target");
+            break;
+        }
+        check_value(sema, &stmt->defi.assign_stmt.value, type, "cannot assign value");
         break;
     }
     case STMT_EXPR:
@@ -146,6 +258,8 @@ static bool check_stmt(Sema* sema, Stmt* stmt) {
                         "cannot return value");
         }
         return true;
+    case STMT_STRUCT:
+        break;
     case STMT_FUNC: {
         begin_scope(&sema->table);
         for (Param* p = stmt->defi.func_stmt.params; p; p = p->next)
@@ -166,11 +280,31 @@ static bool check_stmt(Sema* sema, Stmt* stmt) {
 }
 
 bool sema_check(Sema* sema, Stmt* program) {
-    // Only function signatures are visible before their definitions.
+    sema->program = program;
+    for (Stmt* s = program; s; s = s->next)
+        if (s->kind == STMT_STRUCT)
+            check_record(sema, s);
+
+    for (Stmt* s = program; s; s = s->next)
+        if (s->kind == STMT_STRUCT)
+            check_record_layout(sema, s, NULL, &s->defi.record_stmt.name);
+
+    // Function signatures are visible before their definitions. The value pass keeps variable
+    // order.
     for (Stmt* s = program; s; s = s->next) {
         if (s->kind == STMT_FUNC) {
             if (!s->defi.func_stmt.return_type)
                 s->defi.func_stmt.return_type = primitive_type(TYPE_VOID);
+            else
+                s->defi.func_stmt.return_type = resolve_type(sema, s->defi.func_stmt.return_type);
+            for (Param* p = s->defi.func_stmt.params; p; p = p->next)
+                p->type = resolve_type(sema, p->type);
+            if (!s->defi.func_stmt.body) {
+                check_extern_signature(sema, s->defi.func_stmt.return_type,
+                                       &s->defi.func_stmt.name);
+                for (Param* p = s->defi.func_stmt.params; p; p = p->next)
+                    check_extern_signature(sema, p->type, &p->name);
+            }
             declare(sema, &s->defi.func_stmt.name, s->defi.func_stmt.return_type, s);
         }
     }

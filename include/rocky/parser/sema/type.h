@@ -3,6 +3,11 @@
 
 #include <rocky/parser/nodes.h>
 
+TypeKind builtin_type_from_token(TokenKind token);
+unsigned integer_bits(TypeKind kind);
+bool signed_integer(TypeKind kind);
+bool float_type(TypeKind kind);
+
 // The parser and the checker share immutable type descriptions.
 TypeExpr* primitive_type(TypeKind kind);
 bool sema_type_equal(const TypeExpr* left, const TypeExpr* right);

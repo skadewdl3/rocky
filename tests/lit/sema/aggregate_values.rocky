@@ -1,0 +1,41 @@
+// RUN: %rocky --dump-ast "%s" | FileCheck %s
+
+extern struct Color { r: u8, g: u8, b: u8, a: u8 };
+extern struct Pixel { color: Color, samples: [u8; 4], data: u8* };
+struct Ball { x: i32, history: [i32; 2], color: Color };
+struct Node { next: Node* };
+
+fn inspect(color: Color, i: usize): i32 {
+    var pair: [u8; 2] = [color.r, 3];
+    var ball = Ball { history: [0, 1], color: color, x: 9 };
+    var history: [i32; 2]* = &ball.history;
+    var first: i32* = &(*history)[0];
+    *first += 1;
+    (*history)[i] = *first;
+    ball.color.r = pair[i];
+    var samples = [0, color.r];
+    var sample_pointers: [u8*; 2] = [&samples[0], &samples[1]];
+    *sample_pointers[0] = 7;
+    return ball.x + ball.history[1];
+}
+
+// CHECK: extern struct Pixel
+// CHECK: ├── samples: [u8; 4]
+// CHECK: struct Ball
+// CHECK: struct Node
+// CHECK: declaration pair: [u8; 2]
+// CHECK: field .r
+// CHECK: declaration ball: Ball
+// CHECK: struct literal Ball
+// CHECK: declaration history: [i32; 2]*
+// CHECK: address of
+// CHECK: field .history
+// CHECK: declaration first: i32*
+// CHECK: address of
+// CHECK: index
+// CHECK: dereference
+// CHECK: assignment +=
+// CHECK: declaration samples: [u8; 2]
+// CHECK: declaration sample_pointers: [u8*; 2]
+// CHECK: dereference
+// CHECK: return

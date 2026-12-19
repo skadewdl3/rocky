@@ -9,8 +9,8 @@ void tearDown(void) {
 }
 
 void test_int_to_float_is_allowed(void) {
-    TypeExpr* int_type = primitive_type(TYPE_INT);
-    TypeExpr* float_type = primitive_type(TYPE_FLOAT);
+    TypeExpr* int_type = primitive_type(TYPE_I32);
+    TypeExpr* float_type = primitive_type(TYPE_F64);
 
     TEST_ASSERT_TRUE(
         sema_type_assignable(float_type, int_type)
@@ -19,8 +19,8 @@ void test_int_to_float_is_allowed(void) {
 }
 
 void test_float_to_int_is_not_allowed(void) {
-    TypeExpr* int_type = primitive_type(TYPE_INT);
-    TypeExpr* float_type = primitive_type(TYPE_FLOAT);
+    TypeExpr* int_type = primitive_type(TYPE_I32);
+    TypeExpr* float_type = primitive_type(TYPE_F64);
 
     TEST_ASSERT_FALSE(
         sema_type_assignable(int_type, float_type)

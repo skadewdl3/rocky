@@ -5,7 +5,6 @@
 
 typedef struct Parser Parser;
 
-typedef struct Param Param;
 typedef struct Stmt Stmt;
 
 typedef struct Param {
@@ -22,6 +21,7 @@ typedef enum {
     STMT_FOR,
     STMT_BLOCK,
     STMT_FUNC,
+    STMT_STRUCT,
     STMT_DECLARATION,
     STMT_ASSIGN,
     STMT_CONTINUE,
@@ -71,7 +71,13 @@ typedef struct Stmt {
         } func_stmt;
         struct {
             Token name;
-            const Token* binding;
+            Param* fields;
+            bool external;
+            bool layout_checked;
+        } record_stmt;
+        struct {
+            Expr* target;
+            TokenKind op;
             Expr* value;
         } assign_stmt;
     } defi;
@@ -80,10 +86,18 @@ typedef struct Stmt {
 struct TypeExpr {
     TypeKind kind;
 
-    struct {
+    union {
         struct {
             TypeExpr* base;
         } pointer;
+        struct {
+            Token name;
+            Stmt* declaration;
+        } record;
+        struct {
+            TypeExpr* element;
+            uint64_t length;
+        } array;
     } defi;
 };
 

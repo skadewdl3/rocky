@@ -1,0 +1,67 @@
+// RUN: not %rocky "%s" 2>&1 | FileCheck %s
+// RUN: not %rocky -c 'var empty: [i32; 0] = [];' 2>&1 | FileCheck %s --check-prefix=LENGTH
+
+struct Pair { left: i32, right: i32 };
+struct A { b: [B; 1] };
+struct B { a: A };
+extern fn bad_array(values: [i32; 2]);
+extern fn take_pointer(value: i32*);
+
+fn invalid(p: i32*, q: i32*, signed_index: i32) {
+    var missing = Pair { left: 1 };
+    var extra = Pair { left: 1, right: 2, third: 3 };
+    var duplicate = Pair { left: 1, right: 2, left: 3 };
+    var wrong = Pair { left: false, right: 2 };
+    var pair = Pair { left: 1, right: 2 };
+    pair.third;
+    (&pair).left;
+    pair.left = true;
+    Pair { left: 1, right: 2 }.left = 4;
+    var array = [1, 2];
+    var wrong_length: [i32; 3] = [1, 2];
+    var wrong_element: [i32; 2] = [1, false];
+    var empty = [];
+    var wrong_size: [i32; 3] = array;
+    var same_length: [u8; 2] = array;
+    take_pointer(array);
+    var pointer_to_array: [i32; 2]* = &array;
+    take_pointer(pointer_to_array);
+    array[2];
+    array[-1];
+    array[false];
+    array[signed_index];
+    p[0];
+    *array;
+    &(array[0] + 1);
+    p + 1;
+    p - q;
+    p++;
+    p -= 1;
+}
+
+// CHECK: recursive struct field by value
+// CHECK: extern functions cannot take or return arrays by value
+// CHECK: missing initializer for field 'right'
+// CHECK: unknown field 'third'
+// CHECK: duplicate initializer for field 'left'
+// CHECK: incompatible field type
+// CHECK: unknown field 'third'
+// CHECK: field access requires a struct value
+// CHECK: cannot assign value
+// CHECK: assignment requires writable storage
+// CHECK: array literal length does not match its type
+// CHECK: incompatible array element type
+// CHECK: array literal requires at least one element
+// CHECK: cannot initialize variable (array lengths differ)
+// CHECK: cannot initialize variable
+// CHECK: arrays do not decay to pointers
+// CHECK: incompatible argument type
+// CHECK-COUNT-2: array index is out of bounds
+// CHECK: array index requires usize
+// CHECK: array index requires usize
+// CHECK: indexing requires an array value
+// CHECK: dereference requires a pointer
+// CHECK: address-of requires writable storage
+// CHECK-COUNT-4: pointer arithmetic is not allowed
+// CHECK: 28 error(s) found
+// LENGTH: parse error{{.*}}array length must be positive
