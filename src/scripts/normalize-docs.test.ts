@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { highlightDocsCode } from "../lib/highlight-docs";
 import { renderDocsMarkdown } from "../lib/render-docs";
 import { normalizeGeneratedDocs } from "./normalize-docs";
 
@@ -36,6 +37,7 @@ describe("generated API docs", () => {
             "", "---", "", symbol("run-2", "int run(int opt)", "src/example.c:10"),
         ].join("\n");
 
+        const sourceBase = "https://github.com/skadewdl3/rocky/blob/test-commit";
         const docs = normalizeGeneratedDocs(new Map([
             ["Example.md", module],
             ["api.md", [
@@ -45,7 +47,7 @@ describe("generated API docs", () => {
                 "[missing](Missing.md#run-1)",
                 "", "[example]: /docs/Example.md#run-1",
             ].join("\n")],
-        ]));
+        ]), sourceBase);
         const html = renderDocsMarkdown(docs.get("Example.md")!);
         const index = renderDocsMarkdown(docs.get("api.md")!);
 
@@ -55,6 +57,9 @@ describe("generated API docs", () => {
         expect(html).toContain('<td>—</td>');
         expect(html.match(/href="#run"/g)).toHaveLength(1);
         expect(html).toContain("Keep this section.");
+        expect(html).toContain('href="' + sourceBase + '/include/rocky/example.h#L1"');
+        expect(html).toContain('href="' + sourceBase + '/src/example.c#L10"');
+        expect(html).not.toContain(sourceBase + '/src/example.c#L5');
         expect(index).toContain('href="/docs/Example?view=full#run"');
         expect(index).toContain('href="/docs/Example#run"');
         expect(index).toContain('href="https://elsewhere.example/docs/Example.md#run-1"');
@@ -72,5 +77,19 @@ describe("generated API docs", () => {
         expect(html).not.toContain('<a id="plain"');
         expect(html).toContain("&lt;a");
         expect(html).toContain('<h2 id="a-heading-1">A heading</h2>');
+    });
+
+    test("highlights Moxygen C signatures in both themes and preserves literal code", async () => {
+        const source = [
+            "# Example", "", "~~~cpp", "int run(void); /* <tag> &lt; */", "~~~",
+            "", "~~~text", "Plain text", "~~~",
+        ].join("\n");
+        const html = await highlightDocsCode(renderDocsMarkdown(source));
+
+        expect(html).toContain('class="shiki shiki-themes github-light github-dark"');
+        expect(html).toContain("color:light-dark(");
+        expect(html).toMatch(/(?:&lt;|&#x3c;)tag(?:>|&gt;) (?:&amp;|&#x26;)lt;/i);
+        expect(html).toContain('<pre><code class="language-text">Plain text');
+        expect(html).toContain('<h1 id="example">Example</h1>');
     });
 });

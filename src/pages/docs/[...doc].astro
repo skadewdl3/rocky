@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown } from "@lucide/astro";
 import Default from "../../layouts/Default.astro";
 import DocsToc from "../../components/DocsToc.astro";
 import { renderDocsArticle } from "../../lib/render-docs";
+import { highlightDocsCode } from "../../lib/highlight-docs";
 
 export const prerender = false;
 
@@ -24,7 +25,7 @@ const title =
 const tocHeadings = headings.filter(
     (heading) => heading.level === 2 || heading.level === 3,
 );
-const articleHtml = html.replace(
+const articleHtml = (await highlightDocsCode(html)).replace(
     /<table>[\s\S]*?<\/table>/g,
     (table) =>
         '<div class="docs-table-scroll" role="region" aria-label="API table" tabindex="0">' +
