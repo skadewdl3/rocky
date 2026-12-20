@@ -150,6 +150,7 @@ if (!args["skip-typst"] && !args["skip-build"] && !args["skip-slides"]) {
   console.log("Building slides...");
 
   const src = resolve(SLIDES, "src");
+  const typstArgs = ["--root", src, "--font-path", resolve(SLIDES, "fonts")];
   const slidesMap: Record<string, any> = {};
   const entries = readdirSync(src);
 
@@ -163,12 +164,12 @@ if (!args["skip-typst"] && !args["skip-build"] && !args["skip-slides"]) {
     if (!existsSync(entry)) continue;
 
     const config =
-      await $`${TYPST_BIN} query ${entry} "<docs-config>" --root ${src} --field value --one`.json();
+      await $`${TYPST_BIN} query ${entry} "<docs-config>" ${typstArgs} --field value --one`.json();
 
     const out = `${PUBLIC}/${name}.pdf`;
     console.log(`→ ${name}.pdf`);
 
-    await $`${TYPST_BIN} compile ${entry} ${out} --root ${src}`;
+    await $`${TYPST_BIN} compile ${entry} ${out} ${typstArgs}`;
 
     slidesMap[`/${name}`] = config;
   }
@@ -176,7 +177,7 @@ if (!args["skip-typst"] && !args["skip-build"] && !args["skip-slides"]) {
   const recordingsFile = join(src, "recordings.typ");
   if (existsSync(recordingsFile)) {
     const recordings =
-      await $`${TYPST_BIN} query ${recordingsFile} "<docs-config>" --root ${src} --field value --one`.json();
+      await $`${TYPST_BIN} query ${recordingsFile} "<docs-config>" ${typstArgs} --field value --one`.json();
     for (const { slug, ...config } of recordings) {
       slidesMap[`/${slug}`] = { ...config, pdf: false };
     }
