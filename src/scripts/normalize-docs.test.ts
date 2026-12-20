@@ -93,3 +93,13 @@ describe("generated API docs", () => {
         expect(html).toContain('<h1 id="example">Example</h1>');
     });
 });
+
+test("cleans anonymous C type names and opens source links in a new tab", () => {
+    const files = new Map([["Example.md", "| Type | Name |\n| --- | --- |\n| `struct Expr::@123::@456` | value |\n\n```cpp\nstruct Expr::@123::@456 value\n```\n\nDefined in include/rocky/ast.h:4\n"]]);
+    const normalized = normalizeGeneratedDocs(files, "https://github.com/skadewdl3/rocky/blob/abc", () => "struct Expr {\n  struct {\n    int field;\n  } value;\n};\n").get("Example.md")!;
+    const html = renderDocsMarkdown(normalized);
+    expect(html).toContain("struct { … }");
+    expect(html).toContain("int field;");
+    expect(html).not.toContain("@123");
+    expect(html).toContain('target="_blank" rel="noopener noreferrer"');
+});

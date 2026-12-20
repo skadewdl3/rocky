@@ -203,6 +203,14 @@ if (!args["skip-doxygen"] && !args["skip-build"] && !args["skip-docs"]) {
     "GENERATE_HTML = NO",
     "OPTIMIZE_OUTPUT_FOR_C = YES",
     "TYPEDEF_HIDES_STRUCT = YES",
+    "EXTRACT_ALL = YES",
+    "EXTRACT_STATIC = YES",
+    "HIDE_SCOPE_NAMES = YES",
+    "SHOW_INCLUDE_FILES = YES",
+    "SORT_MEMBER_DOCS = NO",
+    "ENABLE_PREPROCESSING = YES",
+    "MACRO_EXPANSION = YES",
+    "EXPAND_ONLY_PREDEF = NO",
     `OUTPUT_DIRECTORY = "${docsDir}"`,
     `INPUT += "${resolve(SRC, "scripts", "docs-groups.dox")}"`,
     "",
@@ -224,7 +232,10 @@ if (!args["skip-doxygen"] && !args["skip-build"] && !args["skip-docs"]) {
     const sourceCommit = (await $`git -C ${CODE} rev-parse HEAD`.text()).trim();
     const sourceBase = `${REPO_URL}/blob/${sourceCommit}`;
 
-    for (const [name, markdown] of normalizeGeneratedDocs(files, sourceBase)) {
+    for (const [name, markdown] of normalizeGeneratedDocs(files, sourceBase, (path) => {
+      const file = resolve(CODE, path);
+      return file.startsWith(CODE + "/") && existsSync(file) ? readFileSync(file, "utf-8") : undefined;
+    })) {
       writeFileSync(resolve(PUBLIC, "docs", name), markdown);
     }
   } finally {
