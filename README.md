@@ -2,6 +2,8 @@
 
 This project compiles Typst slide decks from `src/<folder>/main.typ` into PDF files under `slides/`.
 
+The Sessions & Resources page reads the `<docs-config>` metadata in each deck. Set its `video` field to link a recording. Add recordings without a deck to `src/recordings.typ`.
+
 ## Generate Slides
 
 Use the Pixi task defined in `pixi.toml`:
