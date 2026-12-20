@@ -2,6 +2,8 @@
 
 :root {
     color-scheme: light dark;
+    --site-nav-height: calc(4rem + 1px);
+    scroll-padding-top: var(--site-nav-height);
 
     --rocky-paper: #f5f0e8;
     --rocky-ink: #000;

@@ -42,100 +42,100 @@ const navLinks = [
     </head>
 
     <body class="min-h-screen bg-docs-bg font-rocky-body text-docs-fg">
-        <div class="flex flex-col justify-between min-h-screen">
-            <div>
-                <!-- ── HEADER ── -->
-                <header class="border-b border-docs-border bg-docs-surface text-docs-fg">
-                    <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                        <a
-                            href="/"
-                            class="inline-flex shrink-0 items-baseline rounded-sm bg-rocky-ink px-2.5 py-1 font-rocky-display text-rocky-paper text-[1.65rem] leading-none tracking-[0.12em] no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
-                        >
-                            <span>ROC</span>
-                            <span class="text-rocky-yellow">KY</span>
-                        </a>
-
-                        <div class="flex shrink-0 items-center gap-2 sm:gap-4">
-                            <nav
-                                aria-label="Primary"
-                                class="hidden items-center gap-1 sm:flex"
-                            >
-                                {navLinks.map(({ href, label, section }) => (
-                                    <a
-                                        href={href}
-                                        aria-current={
-                                            name1 === section
-                                                ? "location"
-                                                : undefined
-                                        }
-                                        class:list={[
-                                            "rounded-full px-3 py-2 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent",
-                                            name1 === section
-                                                ? "bg-rocky-yellow text-rocky-ink"
-                                                : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
-                                        ]}
-                                    >
-                                        {label}
-                                    </a>
-                                ))}
-                            </nav>
-
-                            <button
-                                id="theme-toggle"
-                                type="button"
-                                aria-label="Switch to dark theme"
-                                class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent"
-                            >
-                                <span data-theme-icon="moon" aria-hidden="true">
-                                    <Moon size={18} />
-                                </span>
-                                <span
-                                    data-theme-icon="sun"
-                                    aria-hidden="true"
-                                    hidden
-                                >
-                                    <Sun size={18} />
-                                </span>
-                            </button>
-
-                            <button
-                                id="nav-toggle"
-                                type="button"
-                                aria-label="Toggle navigation"
-                                aria-controls="mobile-nav"
-                                aria-expanded="false"
-                                class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent sm:hidden"
-                            >
-                                <Menu size={20} aria-hidden="true" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <nav
-                        id="mobile-nav"
-                        aria-label="Primary"
-                        class="border-t border-docs-border px-4 py-2 sm:hidden"
-                        hidden
+        <div class="flex min-h-screen flex-col">
+            <!-- ── HEADER ── -->
+            <header class="sticky top-0 z-40 border-b border-docs-border bg-docs-surface text-docs-fg">
+                <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+                    <a
+                        href="/"
+                        class="inline-flex shrink-0 items-baseline rounded-sm bg-rocky-ink px-2.5 py-1 font-rocky-display text-rocky-paper text-[1.65rem] leading-none tracking-[0.12em] no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
                     >
-                        {navLinks.map(({ href, label, section }) => (
-                            <a
-                                href={href}
-                                aria-current={
-                                    name1 === section ? "location" : undefined
-                                }
-                                class:list={[
-                                    "block rounded-full px-3 py-3 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-docs-accent",
-                                    name1 === section
-                                        ? "bg-rocky-yellow text-rocky-ink"
-                                        : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
-                                ]}
-                            >
-                                {label}
-                            </a>
-                        ))}
-                    </nav>
-                </header>
+                        <span>ROC</span>
+                        <span class="text-rocky-yellow">KY</span>
+                    </a>
 
+                    <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+                        <nav
+                            aria-label="Primary"
+                            class="hidden items-center gap-1 sm:flex"
+                        >
+                            {navLinks.map(({ href, label, section }) => (
+                                <a
+                                    href={href}
+                                    aria-current={
+                                        name1 === section
+                                            ? "location"
+                                            : undefined
+                                    }
+                                    class:list={[
+                                        "rounded-full px-3 py-2 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent",
+                                        name1 === section
+                                            ? "bg-rocky-yellow text-rocky-ink"
+                                            : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
+                                    ]}
+                                >
+                                    {label}
+                                </a>
+                            ))}
+                        </nav>
+
+                        <button
+                            id="theme-toggle"
+                            type="button"
+                            aria-label="Switch to dark theme"
+                            class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent"
+                        >
+                            <span data-theme-icon="moon" aria-hidden="true">
+                                <Moon size={18} />
+                            </span>
+                            <span
+                                data-theme-icon="sun"
+                                aria-hidden="true"
+                                hidden
+                            >
+                                <Sun size={18} />
+                            </span>
+                        </button>
+
+                        <button
+                            id="nav-toggle"
+                            type="button"
+                            aria-label="Toggle navigation"
+                            aria-controls="mobile-nav"
+                            aria-expanded="false"
+                            class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent sm:hidden"
+                        >
+                            <Menu size={20} aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+
+                <nav
+                    id="mobile-nav"
+                    aria-label="Primary"
+                    class="absolute inset-x-0 top-full border-b border-docs-border bg-docs-surface px-4 py-2 sm:hidden"
+                    hidden
+                >
+                    {navLinks.map(({ href, label, section }) => (
+                        <a
+                            href={href}
+                            aria-current={
+                                name1 === section ? "location" : undefined
+                            }
+                            class:list={[
+                                "block rounded-full px-3 py-3 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-docs-accent",
+                                name1 === section
+                                    ? "bg-rocky-yellow text-rocky-ink"
+                                    : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
+                            ]}
+                        >
+                            {label}
+                        </a>
+                    ))}
+                </nav>
+            </header>
+
+            <div class="flex-1">
                 <slot />
             </div>
 

@@ -64,7 +64,7 @@ const articleHtml = (await highlightDocsCode(html)).replace(
                 <>
                     <aside
                         aria-labelledby="docs-outline-heading"
-                        class="sticky top-6 hidden min-w-0 rounded-xl border border-docs-border/25 bg-docs-surface p-3 lg:block"
+                        class="sticky top-[calc(var(--site-nav-height)+1.5rem)] hidden min-w-0 rounded-xl border border-docs-border/25 bg-docs-surface p-3 lg:block"
                     >
                         <p
                             id="docs-outline-heading"
@@ -74,7 +74,7 @@ const articleHtml = (await highlightDocsCode(html)).replace(
                         </p>
                         <div
                             data-toc-scroll
-                            class="max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain px-0.5 py-0.5"
+                            class="max-h-[calc(100dvh-var(--site-nav-height)-9rem)] overflow-y-auto overscroll-contain px-0.5 py-0.5"
                         >
                             <DocsToc headings={tocHeadings} />
                         </div>
