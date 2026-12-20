@@ -3,12 +3,14 @@ on: [push]
 
 jobs:
   webhook_push:
-    if: ${{ secrets.CLOUDFLARE_WEBHOOK_URL != '' }}
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_WEBHOOK_URL: ${{ secrets.CLOUDFLARE_WEBHOOK_URL }}
     steps:
       - name: Push CF webhook
+        if: ${{ env.CLOUDFLARE_WEBHOOK_URL != '' }}
         run: |
           curl --fail --show-error --silent \
             -X POST \
-            "${{secrets.CLOUDFLARE_WEBHOOK_URL}}"
+            "$CLOUDFLARE_WEBHOOK_URL"
         

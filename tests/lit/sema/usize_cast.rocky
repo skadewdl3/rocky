@@ -1,0 +1,11 @@
+// RUN: not %rocky "%s" 2>&1 | FileCheck %s --check-prefix=ERROR
+// RUN: %rocky --dump-ast -c 'fn good(value: u32): usize { return value as i32 as usize; }' | FileCheck %s --check-prefix=CAST
+
+fn invalid(value: u32) {
+    var index: usize = value;
+}
+
+// ERROR: cannot initialize variable
+// ERROR: 1 error(s) found
+// CAST: cast to usize
+// CAST: cast to i32

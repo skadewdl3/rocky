@@ -15,6 +15,7 @@
 #include <rocky/pass/sema.h>
 #include <rocky/parser/sema/sema.h>
 
+/** @brief Parses options, builds the pass pipeline, and compiles one program. */
 int main(int argc, char** argv) {
     RockyCliOptions options;
     char errbuf[256] = {0};

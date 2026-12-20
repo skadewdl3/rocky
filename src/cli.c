@@ -8,12 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Internal parser state and the option definitions it owns. */
 struct RockyCliParser {
-    RockyCliOptions* values;
-    struct argparse_option* options;
-    size_t option_count;
-    size_t option_capacity;
-    int help_requested;
+    RockyCliOptions* values;            /**< Caller-owned destination for parsed values. */
+    struct argparse_option* options;    /**< Copied option definitions. */
+    size_t option_count;                /**< Number of registered options. */
+    size_t option_capacity;             /**< Allocated option slots. */
+    int help_requested;                 /**< Non-zero when -h or --help was used. */
 };
 
 static const char* const ROCKY_CLI_USAGES[] = {
@@ -122,8 +123,7 @@ RockyCliParseStatus rocky_cli_parse(RockyCliParser* parser, int argc, char** arg
     memcpy(&parse_options[parser->option_count], &end, sizeof(end));
 
     struct argparse argparse;
-    if (argparse_init(&argparse, parse_options, ROCKY_CLI_USAGES, ARGPARSE_IGNORE_UNKNOWN_ARGS) !=
-        0) {
+    if (argparse_init(&argparse, parse_options, ROCKY_CLI_USAGES, 0) != 0) {
         write_err(errbuf, errbuf_size, "internal error: failed to initialize parser");
         free(parse_options);
         return ROCKY_CLI_PARSE_ERROR;
@@ -145,13 +145,6 @@ RockyCliParseStatus rocky_cli_parse(RockyCliParser* parser, int argc, char** arg
         argparse_usage(&argparse);
         status = ROCKY_CLI_PARSE_HELP;
         goto cleanup;
-    }
-    for (int i = 0; i < positional_count; i++) {
-        if (copy[i] && copy[i][0] == '-') {
-            write_err(errbuf, errbuf_size, "unknown option");
-            status = ROCKY_CLI_PARSE_ERROR;
-            goto cleanup;
-        }
     }
     parser->values->input_file_count = positional_count;
     if (positional_count > 0) {

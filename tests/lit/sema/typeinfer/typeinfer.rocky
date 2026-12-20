@@ -1,11 +1,11 @@
 // RUN: not %rocky %s 2>&1 | FileCheck %s
 
-fn first(x: float): int {
+fn first(x: f64): i32 {
     var y = x;
     return 0;
 }
 
-fn second(x: int): int {
+fn second(x: i32): i32 {
     return y;
 }
 

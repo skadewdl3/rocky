@@ -1,0 +1,28 @@
+// RUN: not %rocky %s 2>&1 | FileCheck %s
+// RUN: not %rocky -c 'fn old(x: int) {}' 2>&1 | FileCheck %s --check-prefix=OLD
+// RUN: not %rocky -c 'fn old(x: float) {}' 2>&1 | FileCheck %s --check-prefix=OLD
+// RUN: not %rocky -c 'fn old(x: size_t) {}' 2>&1 | FileCheck %s --check-prefix=OLD
+
+var low: i8 = -129;
+var high: u8 = 256;
+var negative: u32 = -1;
+var default_overflow = 2147483648;
+var signed_overflow: i64 = 9223372036854775808;
+var float_overflow: f32 = 3.5e38;
+var float_underflow: f32 = 1e-50;
+fn narrow(x: i16): i8 { return x; }
+fn mix(x: i32, y: u32): i32 { return x + y; }
+fn negate(x: u32): u32 { return -x; }
+
+// CHECK: integer literal is out of range for i8
+// CHECK: integer literal is out of range for u8
+// CHECK: integer literal is out of range for u32
+// CHECK: integer literal is out of range for i32
+// CHECK: integer literal is out of range for i64
+// CHECK: float literal is out of range for f32
+// CHECK: float literal is out of range for f32
+// CHECK: cannot return value (expected i8, got i16)
+// CHECK: operator requires compatible numeric operands
+// CHECK: invalid operand for '-'
+// CHECK: 10 error(s) found
+// OLD: unknown type

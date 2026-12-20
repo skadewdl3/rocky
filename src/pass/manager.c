@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Initial storage capacity for data shared by compiler passes. */
 #define PASS_MANAGER_ARENA_CAPACITY (256 * 1024)
+/** Initial bucket count for the pass context map. */
 #define PASS_MANAGER_CONTEXT_CAPACITY 16
 
 static int reserve_passes(PassManager* pm, size_t required) {

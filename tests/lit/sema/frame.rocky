@@ -1,12 +1,22 @@
 // RUN: %rocky --dump-ast "%pong" | FileCheck %s
 
-// CHECK: extern function PongOpen
-// CHECK: declaration x: int
-// CHECK: call PongOpen
+// CHECK: extern struct Color
+// CHECK-NEXT: ├── r: u8
+// CHECK-NEXT: ├── g: u8
+// CHECK-NEXT: ├── b: u8
+// CHECK-NEXT: └── a: u8
+// CHECK: extern function InitWindow
+// CHECK: extern function GetColor(rgba: u32): Color
+// CHECK: declaration x: i32
+// CHECK: declaration black: Color
+// CHECK: declaration white: Color
+// CHECK: call InitWindow
 // CHECK: "Rocky Pong"
 // CHECK: call WindowShouldClose
 // CHECK: call move_paddle
-// CHECK: call PongBeginFrame
-// CHECK: call PongDrawBox
+// CHECK: call BeginDrawing
+// CHECK: call ClearBackground
+// CHECK: call DrawRectangle
 // CHECK: call EndDrawing
 // CHECK: call CloseWindow
+// CHECK: call IsKeyDown

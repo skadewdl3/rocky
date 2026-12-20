@@ -90,7 +90,7 @@ void test_parser_literals(void) {
     Token toks_int[] = { tok_int(42), tok_eof() };
     Expr *e_int = parse_tokens(toks_int, 2);
     TEST_ASSERT_EQUAL(EXPR_INT_LIT, e_int->kind);
-    TEST_ASSERT_EQUAL(42, e_int->as.ival);
+    TEST_ASSERT_EQUAL(42, e_int->as.integer.magnitude);
 
     Token toks_float[] = { tok_float(3.14), tok_eof() };
     Expr *e_float = parse_tokens(toks_float, 2);
@@ -110,7 +110,7 @@ void test_parser_literals(void) {
 
 /** @brief Verifies unary operator parsing. */
 void test_parser_unary(void) {
-    Token toks_neg[] = { tok_op(TOKEN_MINUS), tok_int(1), tok_eof() };
+    Token toks_neg[] = {tok_op(TOKEN_MINUS), tok_ident("x"), tok_eof()};
     Expr *e_neg = parse_tokens(toks_neg, 3);
     TEST_ASSERT_EQUAL(EXPR_UNARY, e_neg->kind);
     TEST_ASSERT_EQUAL(UNOP_NEG, e_neg->as.unary.op);

@@ -14,16 +14,16 @@
 /**
  * Owns the ordered pass pipeline and the state shared between its passes.
  *
- * Values placed in @ref context are owned by their producer. The manager owns
+ * Values placed in @c context are owned by their producer. The manager owns
  * neither those values nor their keys; allocations intended to live for the
- * whole pipeline should be made with @ref arena.
+ * whole pipeline should be made with @c arena.
  */
 struct PassManager {
-    Arena arena;
-    Pass* passes;
-    size_t pass_count;
-    size_t pass_capacity;
-    HashMap* context;
+    Arena arena;             /**< Storage shared by passes for pipeline-lifetime data. */
+    Pass* passes;            /**< Registered pass functions, in run order. */
+    size_t pass_count;       /**< Number of registered passes. */
+    size_t pass_capacity;    /**< Allocated pass slots. */
+    HashMap* context;        /**< String-keyed values shared between pass stages. */
 };
 
 /** Creates an empty pass manager. Returns NULL when allocation fails. */

@@ -2,10 +2,10 @@
 
 // RUN: %rocky --dump-ast %s | FileCheck %s
 
-int answer = 42;
+var answer: i32 = 42;
 
-fn main(limit: int): int {
-    int i = 0;
+fn main(limit: i32): i32 {
+    var i: i32 = 0;
     while (i < limit) {
         if (i == 2) {
             break;
@@ -17,11 +17,11 @@ fn main(limit: int): int {
     return i;
 }
 
-// CHECK: declaration answer: int
+// CHECK: declaration answer: i32
 // CHECK-NEXT: └── 42
-// CHECK-NEXT: function main(limit: int): int
+// CHECK-NEXT: function main(limit: i32): i32
 // CHECK-NEXT: └── block
-// CHECK-NEXT:     ├── declaration i: int
+// CHECK-NEXT:     ├── declaration i: i32
 // CHECK-NEXT:     │   └── 0
 // CHECK-NEXT:     ├── while
 // CHECK-NEXT:     │   ├── <
