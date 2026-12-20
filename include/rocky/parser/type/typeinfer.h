@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Expression types and implicit conversions in the syntax tree.
+ * @ingroup Parser
+ */
+
 #ifndef ROCKY_TYPEINFER_H
 #define ROCKY_TYPEINFER_H
 

@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Primitive types and rules for type comparison and conversion.
+ * @ingroup Parser
+ */
+
 #ifndef ROCKY_SEMA_TYPE_H
 #define ROCKY_SEMA_TYPE_H
 

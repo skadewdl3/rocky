@@ -1,15 +1,23 @@
+/**
+ * @file
+ * @brief Manage a stack of scopes with one hash map per scope.
+ * @ingroup Parser
+ */
+
 #include <rocky/debug.h>
 #include <rocky/parser/sema/symtable.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+/** One lexical scope. Lookup proceeds from this scope to its parent. */
 struct SymbolScope {
-    HashMap* symbols;
-    Symbol* owned_symbols;
-    SymbolScope* parent;
-    int depth;
+    HashMap* symbols;      /**< Map from name bytes to declarations in this scope. */
+    Symbol* owned_symbols; /**< List of symbols to free when the scope ends. */
+    SymbolScope* parent;   /**< Enclosing scope, or NULL at the root. */
+    int depth;             /**< Number of enclosing scopes. */
 };
 
+/** Allocates a scope linked to its enclosing scope. */
 static SymbolScope* create_scope(SymbolScope* parent) {
     SymbolScope* scope = calloc(1, sizeof(*scope));
     if (!scope) {
@@ -27,6 +35,7 @@ static SymbolScope* create_scope(SymbolScope* parent) {
     return scope;
 }
 
+/** Frees a scope, its symbols, and its map. */
 static void free_scope(SymbolScope* scope) {
     Symbol* symbol = scope->owned_symbols;
     while (symbol) {

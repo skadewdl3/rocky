@@ -14,6 +14,7 @@
 /** Initial bucket count for the pass context map. */
 #define PASS_MANAGER_CONTEXT_CAPACITY 16
 
+/** Grows pass storage to hold the requested number of entries. */
 static int reserve_passes(PassManager* pm, size_t required) {
     if (required <= pm->pass_capacity) {
         return 1;

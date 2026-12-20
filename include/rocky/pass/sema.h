@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Semantic pass options and context keys for the checker and symbol table.
+ * @ingroup Core
+ */
+
 #ifndef ROCKY_PASS_SEMA_H
 #define ROCKY_PASS_SEMA_H
 

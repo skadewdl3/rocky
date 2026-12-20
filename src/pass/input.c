@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Select one input file or inline source string for the compiler.
+ * @ingroup Core
+ */
+
 #include <rocky/pass/input.h>
 
 #include <rocky/arena.h>
@@ -9,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Counts occurrences of the inline source option. */
 static int count_inline_code(struct argparse* parser, const struct argparse_option* option) {
     (void)parser;
     RockyCliOptions* options = (RockyCliOptions*)(intptr_t)option->data;
@@ -23,6 +30,7 @@ void input_pass_register_cli_flags(RockyCliParser* parser, RockyCliOptions* opti
     rocky_cli_parser_add_option(parser, &inline_code);
 }
 
+/** Reads a text file into a new null-terminated buffer. */
 static char* read_file(const char* path) {
     FILE* file = fopen(path, "rb");
     if (!file) {

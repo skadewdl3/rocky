@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Resolve declarations and check types, scopes, and control flow.
+ * @ingroup Parser
+ */
+
 #include <rocky/debug.h>
 #include <rocky/parser/sema/sema.h>
 #include <rocky/parser/type/typeinfer.h>
@@ -24,6 +30,7 @@ void sema_error(Sema* sema, const Token* token, const char* format, ...) {
     va_end(args);
 }
 
+/** Adds a name to the current scope and reports duplicate declarations. */
 static void declare(Sema* sema, Token* name, TypeExpr* type, Stmt* function) {
     if (!declare_symbol(&sema->table, name, type, function))
         sema_error(sema, name, "'%.*s' already declared in this scope", (int)name->length,
@@ -42,6 +49,7 @@ Stmt* find_record(const Sema* sema, const Token* name) {
     return NULL;
 }
 
+/** Resolves the named struct inside a type and returns TYPE_ERROR for an unknown name. */
 static TypeExpr* resolve_type(Sema* sema, TypeExpr* type) {
     TypeExpr* base = type;
     while (base->kind == TYPE_POINTER || base->kind == TYPE_ARRAY)
@@ -57,6 +65,7 @@ static TypeExpr* resolve_type(Sema* sema, TypeExpr* type) {
     return type;
 }
 
+/** Tests whether a resolved field type is valid in an external struct. */
 static bool c_field_type(const TypeExpr* type) {
     while (type->kind == TYPE_ARRAY)
         type = type->defi.array.element;
@@ -64,6 +73,7 @@ static bool c_field_type(const TypeExpr* type) {
            (type->kind == TYPE_RECORD && type->defi.record.declaration->defi.record_stmt.external);
 }
 
+/** Checks struct names, field types, and duplicate fields. */
 static void check_record(Sema* sema, Stmt* stmt) {
     Token* name = &stmt->defi.record_stmt.name;
     if (find_record(sema, name) != stmt)
@@ -93,6 +103,7 @@ typedef struct RecordPath {
     const Stmt* record;              /**< Struct declaration checked here. */
 } RecordPath;
 
+/** Checks nested struct fields for cycles by value and excessive layout depth. */
 static void check_record_layout(Sema* sema, Stmt* record, const RecordPath* path,
                                 const Token* field_name) {
     if (record->defi.record_stmt.layout_checked)
@@ -120,6 +131,7 @@ static void check_record_layout(Sema* sema, Stmt* record, const RecordPath* path
     record->defi.record_stmt.layout_checked = true;
 }
 
+/** Checks whether a parameter or result type is allowed in an external function. */
 static void check_extern_signature(Sema* sema, TypeExpr* type, const Token* token) {
     if (type->kind == TYPE_ARRAY)
         sema_error(sema, token, "extern functions cannot take or return arrays by value");
@@ -127,6 +139,7 @@ static void check_extern_signature(Sema* sema, TypeExpr* type, const Token* toke
         sema_error(sema, token, "extern functions require extern struct types by value");
 }
 
+/** Checks the initializer before binding the new variable in the current scope. */
 static void check_declaration(Sema* sema, Stmt* stmt) {
     Expr** value = &stmt->defi.declaration_stmt.expr;
     TypeExpr* type = stmt->defi.declaration_stmt.type;
@@ -146,6 +159,7 @@ static void check_declaration(Sema* sema, Stmt* stmt) {
     declare(sema, &stmt->defi.declaration_stmt.name, type, NULL);
 }
 
+/** Checks a condition and inserts a conversion to bool when allowed. */
 static void check_condition(Sema* sema, Expr** condition) {
     TypeExpr* type = infer_expr(sema, *condition);
     if (type->kind == TYPE_ERROR)
@@ -158,6 +172,7 @@ static void check_condition(Sema* sema, Expr** condition) {
 
 static bool check_stmt(Sema* sema, Stmt* stmt);
 
+/** Checks a statement list and returns whether a statement guarantees a return. */
 static bool check_statements(Sema* sema, Stmt* body) {
     bool returns = false;
     for (Stmt* s = body; s; s = s->next) {
@@ -167,6 +182,7 @@ static bool check_statements(Sema* sema, Stmt* body) {
     return returns;
 }
 
+/** Checks a branch in its own lexical scope and reports whether it guarantees a return. */
 static bool check_branch(Sema* sema, Stmt* branch) {
     if (branch->kind == STMT_BLOCK)
         return check_stmt(sema, branch);
@@ -176,7 +192,7 @@ static bool check_branch(Sema* sema, Stmt* branch) {
     return returns;
 }
 
-// True means this statement guarantees a return. Loops are conservative.
+/** Checks one statement. Returns true when it guarantees a function return. */
 static bool check_stmt(Sema* sema, Stmt* stmt) {
     switch (stmt->kind) {
     case STMT_DECLARATION:

@@ -12,6 +12,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+/** Returns whether standard output supports terminal color. */
 static int use_color(void) {
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     if (hOut == INVALID_HANDLE_VALUE)
@@ -24,6 +25,7 @@ static int use_color(void) {
 }
 #else
 #include <unistd.h>
+/** Returns whether standard output supports terminal color. */
 static int use_color(void) {
     return isatty(fileno(stdout));
 }
@@ -352,6 +354,7 @@ typedef struct TreeBranch {
     bool last;                       /**< True when this is the last child. */
 } TreeBranch;
 
+/** Prints tree prefix segments for all parent branches. */
 static void print_ancestors(const TreeBranch* branch) {
     if (!branch)
         return;
@@ -359,6 +362,7 @@ static void print_ancestors(const TreeBranch* branch) {
     printf("%s", branch->last ? "    " : "│   ");
 }
 
+/** Prints the branch marker for one syntax tree node. */
 static void print_tree_prefix(const TreeBranch* branch) {
     if (branch) {
         print_ancestors(branch->parent);
@@ -366,6 +370,7 @@ static void print_tree_prefix(const TreeBranch* branch) {
     }
 }
 
+/** Prints a type expression for the AST view. */
 static void print_type_expr(const TypeExpr* type) {
     if (!type) {
         printf("inferred");
@@ -386,6 +391,7 @@ static void print_type_expr(const TypeExpr* type) {
     }
 }
 
+/** Prints an expression and its child expressions. */
 static void print_expr(const Expr* expr, const TreeBranch* branch) {
     print_tree_prefix(branch);
     switch (expr->kind) {
@@ -470,6 +476,7 @@ static void print_expr(const Expr* expr, const TreeBranch* branch) {
     }
 }
 
+/** Prints a statement and its child nodes. */
 static void print_stmt_node(const Stmt* stmt, const TreeBranch* branch) {
     print_tree_prefix(branch);
 

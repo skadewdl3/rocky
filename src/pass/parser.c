@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Store the syntax tree in the pass context after a successful parse.
+ * @ingroup Core
+ */
+
 #include <rocky/pass/parser.h>
 
 #include <rocky/pass/lexer.h>

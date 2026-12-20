@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Token storage and command-line options for the lexer pass.
+ * @ingroup Core
+ */
+
 #ifndef ROCKY_PASS_LEXER_H
 #define ROCKY_PASS_LEXER_H
 

@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Source input options and the source buffer for later passes.
+ * @ingroup Core
+ */
+
 #ifndef ROCKY_PASS_INPUT_H
 #define ROCKY_PASS_INPUT_H
 

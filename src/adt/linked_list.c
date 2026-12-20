@@ -8,6 +8,7 @@
 
 #include <stdlib.h>
 
+/** Returns the node at a valid zero-based index, or NULL for an invalid list or index. */
 static LinkedListNode *node_at(LinkedList *ll, int index) {
     if (!ll || index < 0 || index >= ll->length) {
         return NULL;
