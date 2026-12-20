@@ -110,6 +110,8 @@ const articleHtml = (await highlightDocsCode(html)).replace(
 </Default>
 
 <script>
+    import { findActiveHeading } from "../../lib/docs-toc";
+
     const article = document.querySelector(".docs-article");
     if (article) {
         const tables =
@@ -173,17 +175,12 @@ const articleHtml = (await highlightDocsCode(html)).replace(
     let frame = 0;
     function trackHeading() {
         frame = 0;
-        // The headings are in document order, so find the last one above the reading line.
-        const readingLine = 112;
-        let first = 0;
-        let end = headings.length;
-        while (first < end) {
-            const middle = Math.floor((first + end) / 2);
-            if (headings[middle].getBoundingClientRect().top <= readingLine)
-                first = middle + 1;
-            else end = middle;
-        }
-        const heading = headings[Math.max(0, first - 1)];
+        const scroller = document.scrollingElement ?? document.documentElement;
+        const heading = findActiveHeading(
+            headings,
+            (item) => item.getBoundingClientRect().top,
+            scroller,
+        );
         if (heading) selectHeading(heading.id);
     }
 
