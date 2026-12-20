@@ -153,7 +153,7 @@ if (!args["skip-typst"] && !args["skip-build"] && !args["skip-slides"]) {
   console.log("Building slides...");
 
   const src = resolve(SLIDES, "src");
-  let slidesMap: Record<string, any> = {};
+  const slidesMap: Record<string, any> = {};
   const entries = readdirSync(src);
 
   for (const name of entries) {
@@ -176,11 +176,20 @@ if (!args["skip-typst"] && !args["skip-build"] && !args["skip-slides"]) {
     slidesMap[`/${name}`] = config;
   }
 
+  const recordingsFile = join(src, "recordings.typ");
+  if (existsSync(recordingsFile)) {
+    const recordings =
+      await $`${TYPST_BIN} query ${recordingsFile} "<docs-config>" --root ${src} --field value --one`.json();
+    for (const { slug, ...config } of recordings) {
+      slidesMap[`/${slug}`] = { ...config, pdf: false };
+    }
+  }
+
   // Sort slidesMap alphabetically by key
   const sortedSlidesMap = Object.fromEntries(
     Object.entries(slidesMap).sort((a, b) => a[0].localeCompare(b[0])),
   );
-  await $`echo '${JSON.stringify(sortedSlidesMap, null, 2)}' > ${PUBLIC}/slides.json`;
+  writeFileSync(join(PUBLIC, "slides.json"), JSON.stringify(sortedSlidesMap, null, 2));
 
   console.log("Slides build complete.");
 }

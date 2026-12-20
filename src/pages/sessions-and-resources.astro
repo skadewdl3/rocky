@@ -3,12 +3,9 @@ import Default from "../layouts/Default.astro";
 
 export const prerender = false;
 
-const protocol = Astro.url.protocol;
-const host = `${protocol}//${Astro.url.host.split("/").filter(Boolean).join("/")}`;
-
 let slides: Record<
     string,
-    { title: string; description: string; date?: string; video?: string }
+    { title: string; description: string; date?: string; video?: string; pdf?: boolean }
 > = {};
 
 try {
@@ -19,13 +16,12 @@ try {
 }
 
 const entries = Object.entries(slides).map(([slug, meta]) => ({
-    slug,
-    href: `${host}${slug}.pdf`,
     ...meta,
+    pdfUrl: meta.pdf === false ? undefined : `${slug}.pdf`,
 }));
 ---
 
-<Default>
+<Default title="Sessions & Resources">
     <style slot="styles">
         /* clamp() font size — no Tailwind equivalent */
         .card-title {
@@ -37,9 +33,9 @@ const entries = Object.entries(slides).map(([slug, meta]) => ({
         }
 
         /* hover-child selectors — Tailwind can't target children on parent hover */
-        .slide-card:hover                { background: #f0e000; }
-        .slide-card:hover .card-index   { background: #000; color: #f0e000; }
-        .slide-card:hover .card-arrow   { opacity: 1; transform: translateX(0); }
+        .resource-card:is(:hover, :focus-within)             { background: #f0e000; }
+        .resource-card:is(:hover, :focus-within) .card-index { background: #000; color: #f0e000; }
+        .resource-card:is(:hover, :focus-within) .card-arrow { opacity: 1; transform: translateX(0); }
 
         /* arrow starts hidden/offset */
         .card-arrow {
@@ -76,17 +72,15 @@ const entries = Object.entries(slides).map(([slug, meta]) => ({
             {entries.length === 0 && (
                 <div class="flex items-center justify-center flex-1 px-6 py-24 opacity-30">
                     <span class="empty-label tracking-[0.15em]" style="font-family:'Bebas Neue',sans-serif;">
-                        No slides found
+                        No sessions or resources found
                     </span>
                 </div>
             )}
 
-            <!-- Slide cards -->
             {entries.map((entry, i) => (
                 <div
-                    class="slide-card grid border-b-4 border-black cursor-pointer transition-colors duration-[150ms]"
+                    class="resource-card relative grid border-b-4 border-black transition-colors duration-[150ms]"
                     style="grid-template-columns: 48px 1fr auto;"
-                    data-url={entry.href}
                 >
                     <!-- Index -->
                     <div
@@ -111,18 +105,32 @@ const entries = Object.entries(slides).map(([slug, meta]) => ({
                         )}
 
                         <div class="flex flex-wrap gap-2 mt-1">
-                            <span class="text-[0.6rem] font-bold tracking-[0.18em] uppercase border-2 border-black px-[7px] py-[2px] opacity-55 whitespace-nowrap"
-                                  style="font-family:'Space Mono',monospace;">PDF</span>
+                            {entry.pdfUrl && (
+                                <a
+                                    href={entry.pdfUrl}
+                                    aria-label={`Open PDF for ${entry.title}`}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="text-[0.6rem] font-bold tracking-[0.18em] uppercase border-2 border-black px-[7px] py-[2px] text-black/70 whitespace-nowrap after:absolute after:inset-0"
+                                    style="font-family:'Space Mono',monospace;"
+                                >PDF</a>
+                            )}
                             {entry.date && (
                                 <span class="text-[0.6rem] font-bold tracking-[0.18em] uppercase border-2 border-black px-[7px] py-[2px] opacity-55 whitespace-nowrap"
                                       style="font-family:'Space Mono',monospace;">{entry.date}</span>
                             )}
                             {entry.video && (
-                                <span
-                                    class="badge-video text-[0.6rem] font-bold tracking-[0.18em] uppercase bg-black text-[#f0e000] border-2 border-black px-[7px] py-[2px] whitespace-nowrap cursor-pointer"
+                                <a
+                                    href={entry.video}
+                                    aria-label={`Watch ${entry.title}`}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class:list={[
+                                        "text-[0.6rem] font-bold tracking-[0.18em] uppercase bg-black text-[#f0e000] border-2 border-black px-[7px] py-[2px] whitespace-nowrap",
+                                        entry.pdfUrl ? "relative z-10" : "after:absolute after:inset-0",
+                                    ]}
                                     style="font-family:'Space Mono',monospace;"
-                                    data-url={entry.video}
-                                >▶ Video</span>
+                                >▶ Video</a>
                             )}
                         </div>
                     </div>
@@ -149,17 +157,4 @@ const entries = Object.entries(slides).map(([slug, meta]) => ({
         </div>
     </div>
 
-    <script>
-        for (const card of Array.from(document.getElementsByClassName("slide-card"))) {
-            card.addEventListener("click", () => {
-                window.open((card as HTMLElement).dataset.url, "_blank");
-            });
-        }
-        for (const badge of Array.from(document.getElementsByClassName("badge-video"))) {
-            badge.addEventListener("click", (e) => {
-                window.open((badge as HTMLElement).dataset.url, "_blank");
-                e.stopPropagation();
-            });
-        }
-    </script>
 </Default>
