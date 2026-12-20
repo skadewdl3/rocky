@@ -1,0 +1,50 @@
+---
+import type { DocsHeading } from "../lib/render-docs";
+
+interface Props {
+    headings: DocsHeading[];
+}
+
+const { headings } = Astro.props;
+const groups: { heading: DocsHeading; children: DocsHeading[] }[] = [];
+for (const heading of headings) {
+    const group = groups.at(-1);
+    if (heading.level === 3 && group?.heading.level === 2) {
+        group.children.push(heading);
+    } else {
+        groups.push({ heading, children: [] });
+    }
+}
+const linkClass = "block rounded-md px-2.5 py-1.5 leading-snug no-underline wrap-anywhere hover:bg-docs-bg hover:text-docs-fg focus-visible:outline-2 focus-visible:outline-docs-accent aria-[current=location]:bg-rocky-yellow aria-[current=location]:text-rocky-ink";
+---
+
+<nav aria-label="On this page" data-docs-toc>
+    <ul class="space-y-1">
+        {groups.map(({ heading, children }) => (
+            <li>
+                <a
+                    href={"#" + heading.id}
+                    data-toc-id={heading.id}
+                    class:list={[linkClass, "text-sm font-semibold text-docs-fg"]}
+                >
+                    {heading.text}
+                </a>
+                {children.length > 0 && (
+                    <ul class="my-1 ml-2 space-y-0.5 border-l border-docs-border/25 pl-2">
+                        {children.map((child) => (
+                            <li>
+                                <a
+                                    href={"#" + child.id}
+                                    data-toc-id={child.id}
+                                    class:list={[linkClass, "text-xs text-docs-muted"]}
+                                >
+                                    {child.text}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </li>
+        ))}
+    </ul>
+</nav>

@@ -1,147 +1,222 @@
 ---
+import { ArrowLeft, ChevronDown } from "@lucide/astro";
 import Default from "../../layouts/Default.astro";
-import { renderDocsMarkdown } from "../../lib/render-docs";
+import DocsToc from "../../components/DocsToc.astro";
+import { renderDocsArticle } from "../../lib/render-docs";
 
 export const prerender = false;
 
 const doc = Astro.params.doc;
-const markdownUrl = new URL(`/docs/${doc}.md`, Astro.url);
+if (!doc) return Astro.redirect("/docs");
+
+const markdownUrl = new URL(
+    "/docs/" + doc.split("/").map(encodeURIComponent).join("/") + ".md",
+    Astro.url,
+);
 const response = await fetch(markdownUrl);
+if (!response.ok) return Astro.redirect("/docs");
 
-if (!response.ok) {
-    return Astro.redirect("/docs");
-}
-
-const markdown = await response.text();
-const html = renderDocsMarkdown(markdown);
-const title = doc?.split("/").at(-1) ?? "Docs";
+const { html, headings } = renderDocsArticle(await response.text());
+const title =
+    headings.find((heading) => heading.level === 1)?.text ??
+    doc.split("/").at(-1) ??
+    "API reference";
+const tocHeadings = headings.filter(
+    (heading) => heading.level === 2 || heading.level === 3,
+);
+const articleHtml = html.replace(
+    /<table>[\s\S]*?<\/table>/g,
+    (table) =>
+        '<div class="docs-table-scroll" role="region" aria-label="API table" tabindex="0">' +
+        table +
+        "</div>",
+);
 ---
 
-<Default>
-    <style slot="styles">
-        :global(.docs-article h1),
-        :global(.docs-article h2),
-        :global(.docs-article h3),
-        :global(.docs-article h4) {
-            font-family: 'Bebas Neue', sans-serif;
-            letter-spacing: 0.05em;
-            line-height: 1;
-        }
-
-        :global(.docs-article h1) {
-            font-size: clamp(3rem, 7vw, 5.5rem);
-            margin: 0 0 1.25rem;
-        }
-
-        :global(.docs-article h2) {
-            font-size: 2.4rem;
-            margin: 3rem 0 1rem;
-            padding-top: 1rem;
-            border-top: 4px solid #000;
-        }
-
-        :global(.docs-article h3) {
-            font-size: 1.8rem;
-            margin: 2rem 0 0.8rem;
-        }
-
-        :global(.docs-article h4) {
-            font-size: 1.35rem;
-            margin: 1.6rem 0 0.6rem;
-        }
-
-        :global(.docs-article p),
-        :global(.docs-article li) {
-            font-size: 0.82rem;
-            line-height: 1.8;
-        }
-
-        :global(.docs-article a) {
-            color: #000;
-            text-decoration-thickness: 2px;
-            text-underline-offset: 3px;
-        }
-
-        :global(.docs-article table) {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1rem 0 2rem;
-            font-size: 0.72rem;
-        }
-
-        :global(.docs-article th),
-        :global(.docs-article td) {
-            border: 2px solid #000;
-            padding: 0.65rem;
-            vertical-align: top;
-        }
-
-        :global(.docs-article th) {
-            background: #000;
-            color: #f0e000;
-            text-align: left;
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
-            font-size: 0.62rem;
-        }
-
-        :global(.docs-article pre) {
-            overflow-x: auto;
-            border: 4px solid #000;
-            background: #111;
-            color: #f5f0e8;
-            padding: 1rem;
-            margin: 1rem 0 1.5rem;
-            font-size: 0.75rem;
-        }
-
-        :global(.docs-article code) {
-            font-family: 'Space Mono', monospace;
-        }
-
-        :global(.docs-article :not(pre) > code) {
-            background: #f0e000;
-            border: 2px solid #000;
-            padding: 0 0.25rem;
-        }
-
-        :global(.docs-article hr) {
-            border: 0;
-            border-top: 4px solid #000;
-            margin: 2rem 0;
-        }
-    </style>
-
-    <main class="grid grid-cols-1 lg:grid-cols-[260px_1fr] border-b-4 border-black">
-        <aside
-            class="bg-black text-[#f5f0e8] px-6 py-6 lg:border-r-4 border-black"
+<Default title={title + " — Rocky API reference"}>
+    <main class="mx-auto max-w-7xl px-4 py-7 font-sans sm:px-6 sm:py-10 lg:px-8">
+        <nav
+            aria-label="Breadcrumb"
+            class="mb-5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-docs-muted sm:mb-7"
         >
             <a
                 href="/docs"
-                class="inline-flex no-underline text-[#f0e000] text-[0.7rem] tracking-[0.18em] uppercase mb-8"
+                class="inline-flex items-center gap-1.5 rounded-sm font-medium text-docs-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent"
             >
-                &lt;- All docs
+                <ArrowLeft size={15} aria-hidden="true" />
+                API reference
             </a>
-            <div class="flex flex-col gap-3">
-                <span class="text-[0.6rem] tracking-[0.2em] uppercase opacity-50">
-                    Module
-                </span>
-                <h1
-                    class="m-0 text-[#f0e000] tracking-[0.06em]"
-                    style="font-family:'Bebas Neue',sans-serif; font-size:3rem; line-height:1;"
-                >
-                    {title}
-                </h1>
-                <p class="m-0 text-[0.72rem] leading-[1.7] opacity-60 break-all">
-                    /docs/{doc}.md
-                </p>
-            </div>
-        </aside>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" class="min-w-0 wrap-anywhere">
+                {title}
+            </span>
+        </nav>
 
-        <article
-            class="docs-article min-w-0 bg-[#f5f0e8] px-5 py-8 sm:px-8 lg:px-12 lg:py-10"
+        <div
+            class:list={[
+                "grid min-w-0 items-start gap-6 lg:gap-10",
+                tocHeadings.length > 0 &&
+                    "lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]",
+            ]}
         >
-            <Fragment set:html={html} />
-        </article>
+            {tocHeadings.length > 0 && (
+                <>
+                    <aside
+                        aria-labelledby="docs-outline-heading"
+                        class="sticky top-6 hidden min-w-0 rounded-xl border border-docs-border/25 bg-docs-surface p-3 lg:block"
+                    >
+                        <p
+                            id="docs-outline-heading"
+                            class="mb-2 border-b border-docs-border/20 px-2.5 pt-1 pb-3 text-sm font-semibold"
+                        >
+                            On this page
+                        </p>
+                        <div
+                            data-toc-scroll
+                            class="max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain px-0.5 py-0.5"
+                        >
+                            <DocsToc headings={tocHeadings} />
+                        </div>
+                    </aside>
+
+                    <details
+                        data-mobile-toc
+                        class="group min-w-0 rounded-xl border border-docs-border/25 bg-docs-surface lg:hidden"
+                    >
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent [&::-webkit-details-marker]:hidden">
+                            On this page
+                            <ChevronDown
+                                size={17}
+                                aria-hidden="true"
+                                class="shrink-0 text-docs-accent group-open:rotate-180"
+                            />
+                        </summary>
+                        <div class="max-h-[55dvh] overflow-y-auto overscroll-contain border-t border-docs-border/20 px-3 py-2">
+                            <DocsToc headings={tocHeadings} />
+                        </div>
+                    </details>
+                </>
+            )}
+
+            <article class="docs-article min-w-0 rounded-xl border border-docs-border/25 bg-docs-surface px-4 py-6 sm:px-7 sm:py-8 xl:px-10">
+                {!headings.some((heading) => heading.level === 1) && (
+                    <h1>{title}</h1>
+                )}
+                <Fragment set:html={articleHtml} />
+            </article>
+        </div>
     </main>
 </Default>
+
+<script>
+    const article = document.querySelector(".docs-article");
+    if (article) {
+        const tables =
+            article.querySelectorAll<HTMLElement>(".docs-table-scroll");
+        const updateTableFocus = () => {
+            for (const table of tables) {
+                if (table.scrollWidth > table.clientWidth) {
+                    table.tabIndex = 0;
+                    table.setAttribute("role", "region");
+                    table.setAttribute("aria-label", "API table");
+                } else {
+                    table.removeAttribute("tabindex");
+                    table.removeAttribute("role");
+                    table.removeAttribute("aria-label");
+                }
+            }
+        };
+
+        new ResizeObserver(updateTableFocus).observe(article);
+        updateTableFocus();
+    }
+
+    const tocLinks = new Map<string, HTMLAnchorElement[]>();
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+        "[data-docs-toc] a[data-toc-id]",
+    )) {
+        const id = link.dataset.tocId;
+        if (!id) continue;
+        const links = tocLinks.get(id) ?? [];
+        links.push(link);
+        tocLinks.set(id, links);
+    }
+
+    const headings = Array.from(tocLinks.keys())
+        .map((id) => document.getElementById(id))
+        .filter((heading): heading is HTMLElement => heading !== null);
+    let activeId: string | undefined;
+
+    function selectHeading(id: string) {
+        if (id === activeId) return;
+        if (activeId) {
+            for (const link of tocLinks.get(activeId) ?? []) {
+                link.removeAttribute("aria-current");
+            }
+        }
+        for (const link of tocLinks.get(id) ?? []) {
+            link.setAttribute("aria-current", "location");
+            const scroller = link.closest<HTMLElement>("[data-toc-scroll]");
+            if (scroller?.clientHeight) {
+                const bounds = scroller.getBoundingClientRect();
+                const row = link.getBoundingClientRect();
+                if (row.top < bounds.top)
+                    scroller.scrollTop += row.top - bounds.top;
+                if (row.bottom > bounds.bottom)
+                    scroller.scrollTop += row.bottom - bounds.bottom;
+            }
+        }
+        activeId = id;
+    }
+
+    let frame = 0;
+    function trackHeading() {
+        frame = 0;
+        // The headings are in document order, so find the last one above the reading line.
+        const readingLine = 112;
+        let first = 0;
+        let end = headings.length;
+        while (first < end) {
+            const middle = Math.floor((first + end) / 2);
+            if (headings[middle].getBoundingClientRect().top <= readingLine)
+                first = middle + 1;
+            else end = middle;
+        }
+        const heading = headings[Math.max(0, first - 1)];
+        if (heading) selectHeading(heading.id);
+    }
+
+    function scheduleHeadingUpdate() {
+        if (!frame) frame = requestAnimationFrame(trackHeading);
+    }
+
+    if (headings.length) {
+        const mobileToc =
+            document.querySelector<HTMLDetailsElement>("[data-mobile-toc]");
+        if (mobileToc) {
+            mobileToc.addEventListener("click", (event) => {
+                if (
+                    event.defaultPrevented ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                )
+                    return;
+                if (
+                    event.target instanceof Element &&
+                    event.target.closest("a[data-toc-id]")
+                ) {
+                    mobileToc.open = false;
+                }
+            });
+        }
+
+        window.addEventListener("scroll", scheduleHeadingUpdate, {
+            passive: true,
+        });
+        window.addEventListener("resize", scheduleHeadingUpdate);
+        window.addEventListener("hashchange", scheduleHeadingUpdate);
+        scheduleHeadingUpdate();
+    }
+</script>

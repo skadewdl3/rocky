@@ -18,7 +18,22 @@ function slugify(content: string) {
         .replace(/^-|-$/g, "");
 }
 
-export function renderDocsMarkdown(markdown: string): string {
+export interface DocsHeading {
+    id: string;
+    level: number;
+    text: string;
+}
+
+const headingEntities: Record<string, string> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#39;": "'",
+};
+
+export function renderDocsArticle(markdown: string) {
+    const headings: DocsHeading[] = [];
     const anchorIds = new Set<string>();
     const html = micromark(markdown, {
         extensions: [gfm()],
@@ -34,7 +49,7 @@ export function renderDocsMarkdown(markdown: string): string {
     );
 
     const usedIds = new Set(anchorIds);
-    return html.replace(
+    const articleHtml = html.replace(
         /(?:<a id="([a-z0-9_-]+)"><\/a>\s*)?<h([1-6])>(.*?)<\/h\2>/gs,
         (_, explicitId: string | undefined, level: string, content: string) => {
             const base = slugify(content) || "section";
@@ -45,7 +60,17 @@ export function renderDocsMarkdown(markdown: string): string {
                 }
                 usedIds.add(id);
             }
+            const text = content
+                .replace(/<[^>]*>/g, "")
+                .replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => headingEntities[entity])
+                .trim();
+            headings.push({ id, level: Number(level), text: text || id });
             return "<h" + level + ' id="' + id + '">' + content + "</h" + level + ">";
         },
     );
+    return { html: articleHtml, headings };
+}
+
+export function renderDocsMarkdown(markdown: string): string {
+    return renderDocsArticle(markdown).html;
 }

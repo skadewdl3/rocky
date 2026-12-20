@@ -1,197 +1,195 @@
 ---
+import { ArrowRight, ArrowUpRight, Terminal } from "@lucide/astro";
 import Default from "../layouts/Default.astro";
+
+const examples = [
+    {
+        id: "source",
+        label: "Rocky",
+        filename: "add.rocky",
+        tokens: [
+            { text: "fn", accent: true },
+            { text: " main() {\n    " },
+            { text: "return", accent: true },
+            { text: " 2 + 3;\n}" },
+        ],
+    },
+    {
+        id: "ir",
+        label: "LLVM IR",
+        filename: "IR excerpt",
+        tokens: [
+            { text: "define", accent: true },
+            { text: " i32 @main() {\n  %sum = " },
+            { text: "add", accent: true },
+            { text: " i32 2, 3\n  " },
+            { text: "ret", accent: true },
+            { text: " i32 %sum\n}" },
+        ],
+    },
+];
+const exampleUrl =
+    "https://github.com/skadewdl3/rocky/blob/main/tests/lit/ir/add.rocky";
 ---
 
-<Default>
-    <style slot="styles">
-        /* clamp() — no Tailwind equivalent */
-        .hero-title {
-            font-size: clamp(5rem, 12vw, 9rem);
-            line-height: 0.9;
-        }
-
-        /* paint-order stroke — no Tailwind equivalent */
-        .hero-title .accent {
-            color: #f0e000;
-            -webkit-text-stroke: 3px #000;
-            paint-order: stroke fill;
-        }
-        @media (max-width: 480px) {
-            .hero-title .accent {
-                -webkit-text-stroke: 2px #000;
-            }
-        }
-
-        /* hover-child selectors on .btn variants */
-        .btn-primary:hover {
-            background: #f0e000;
-            color: #000;
-        }
-        .btn-secondary:hover {
-            background: #000;
-            color: #f5f0e8;
-        }
-
-        /* ticker keyframe */
-        @keyframes ticker {
-            from {
-                transform: translateX(0);
-            }
-            to {
-                transform: translateX(-50%);
-            }
-        }
-        .ticker-inner {
-            display: inline-flex;
-            white-space: nowrap;
-            animation: ticker 20s linear infinite;
-        }
-    </style>
-
-    <main
-        class="grid grid-rows-[auto_1fr_auto] border-b-4 border-black"
-        style="min-height:calc(100vh - 8rem);"
-    >
-        <!-- TOP BAR -->
-        <div
-            class="flex items-center justify-between bg-black text-[#f0e000] border-b-4 border-black px-5 py-[0.55rem]"
+<Default title="Rocky — An open-source JIT compiler">
+    <main class="bg-docs-bg">
+        <section
+            aria-labelledby="hero-heading"
+            class="mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_0.95fr] lg:gap-16 lg:px-8 lg:py-28"
         >
-            <span
-                class="text-[0.65rem] tracking-[0.15em] uppercase opacity-75"
-                style="font-family:'Space Mono',monospace;"
-            >
-                An experiment for the VIT OSS Systems Community
-            </span>
-        </div>
-
-        <!-- BODY -->
-        <div
-            class="grid grid-cols-1 sm:grid-cols-[1fr_220px] border-b-4 border-black"
-        >
-            <!-- LEFT -->
-            <div
-                class="flex flex-col justify-center gap-8 px-6 py-10 sm:px-14 sm:py-16 bg-[#f5f0e8] border-b-4 sm:border-b-0 sm:border-r-4 border-black"
-            >
-                <!-- Eyebrow -->
-                <div class="flex items-center gap-3">
-                    <span class="w-9 h-1 bg-black shrink-0 block"></span>
+            <div class="min-w-0">
+                <p class="flex items-center gap-3 text-xs font-bold tracking-[0.13em] text-docs-muted uppercase">
                     <span
-                        class="text-[0.65rem] tracking-[0.2em] uppercase opacity-55"
-                        style="font-family:'Space Mono',monospace;"
-                    >
-                        Open Source · JIT Compiler
-                    </span>
-                </div>
-
-                <!-- Title -->
+                        aria-hidden="true"
+                        class="h-0.5 w-7 bg-docs-accent"
+                    ></span>
+                    Open-source JIT compiler
+                </p>
                 <h1
-                    class="hero-title font-normal tracking-[0.04em] text-black m-0"
-                    style="font-family:'Bebas Neue',sans-serif;"
+                    id="hero-heading"
+                    class="mt-5 font-sans text-[clamp(2.75rem,6vw,5.25rem)] leading-[0.98] font-semibold tracking-[-0.065em]"
                 >
-                    ROC<span class="accent">KY</span>
+                    <span class="block">From source</span>
+                    <span class="block">to native code.</span>
                 </h1>
-
-                <!-- Tagline -->
-                <p
-                    class="m-0 text-[0.8rem] leading-[1.75] opacity-65 max-w-[48ch] border-l-4 border-black pl-5"
-                    style="font-family:'Space Mono',monospace;"
-                >
-                    A LLVM ORCJIT-based JIT compiler built together — open,
-                    transparent, and documented from first principles.
+                <p class="mt-6 max-w-[44ch] font-sans text-base leading-relaxed text-docs-muted sm:text-lg">
+                    Rocky is a compiler for a small language. Follow the
+                    pipeline from its C frontend to LLVM IR and see how ORCJIT
+                    runs the program at runtime.
                 </p>
 
-                <!-- CTA -->
-                <div class="flex mt-4">
+                <div class="mt-8 flex flex-wrap items-center gap-3 font-sans text-sm font-semibold">
                     <a
                         href="/docs"
-                        class="btn-primary inline-flex items-center gap-2 px-8 py-[0.8rem] border-4 border-black no-underline bg-black text-[#f0e000] transition-colors duration-[120ms] -mr-1"
-                        style="font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:0.1em;"
-                        >Read Docs →</a
+                        class="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-transparent bg-rocky-yellow px-5 text-rocky-ink no-underline hover:bg-[#fff066] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
                     >
+                        Read the docs
+                        <ArrowRight
+                            size={17}
+                            aria-hidden="true"
+                            class="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
+                        />
+                    </a>
                     <a
                         href="/sessions-and-resources"
-                        class="btn-secondary inline-flex items-center gap-2 px-8 py-[0.8rem] border-4 border-black no-underline bg-[#f5f0e8] text-black transition-colors duration-[120ms]"
-                        style="font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:0.1em;"
-                        >Sessions &amp; Resources ░</a
+                        class="inline-flex min-h-12 items-center justify-center rounded-full border border-docs-border px-5 text-docs-fg no-underline hover:bg-docs-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
                     >
+                        Sessions &amp; Resources
+                    </a>
                 </div>
             </div>
 
-            <!-- RIGHT SIDEBAR (hidden on mobile) -->
-            <div class="hidden sm:flex flex-col bg-[#f5f0e8]">
-                <div
-                    class="flex flex-col gap-[0.35rem] flex-1 p-5 border-b-4 border-black"
-                >
-                    <span
-                        class="text-[0.58rem] tracking-[0.18em] uppercase opacity-45"
-                        style="font-family:'Space Mono',monospace;">Type</span
-                    >
-                    <span
-                        class="text-[2.2rem] leading-none tracking-[0.05em]"
-                        style="font-family:'Bebas Neue',sans-serif;">JIT</span
-                    >
-                    <span
-                        class="text-[0.6rem] leading-[1.5] opacity-45"
-                        style="font-family:'Space Mono',monospace;"
-                        >Just-In-Time<br />Compiler</span
-                    >
-                </div>
-                <div
-                    class="flex flex-col gap-[0.35rem] flex-1 p-5 border-b-4 border-black"
-                >
-                    <span
-                        class="text-[0.58rem] tracking-[0.18em] uppercase opacity-45"
-                        style="font-family:'Space Mono',monospace;">Built</span
-                    >
-                    <span
-                        class="text-[2.2rem] leading-none tracking-[0.05em]"
-                        style="font-family:'Bebas Neue',sans-serif;">Open</span
-                    >
-                    <span
-                        class="text-[0.6rem] leading-[1.5] opacity-45"
-                        style="font-family:'Space Mono',monospace;"
-                        >Source-first<br />development</span
-                    >
-                </div>
-                <div class="flex flex-col gap-[0.35rem] flex-1 p-5">
-                    <span
-                        class="text-[0.58rem] tracking-[0.18em] uppercase opacity-45"
-                        style="font-family:'Space Mono',monospace;"
-                        >License</span
-                    >
-                    <span
-                        class="text-[2.2rem] leading-none tracking-[0.05em]"
-                        style="font-family:'Bebas Neue',sans-serif;">MIT</span
-                    >
-                    <span
-                        class="text-[0.6rem] leading-[1.5] opacity-45"
-                        style="font-family:'Space Mono',monospace;"
-                        >Free to use<br />&amp; modify</span
-                    >
-                </div>
-            </div>
-        </div>
+            <figure id="compiler-example" class="min-w-0">
+                <div class="overflow-hidden rounded-2xl border border-[#524a33] bg-[#181610] text-rocky-paper shadow-[0_18px_48px_-30px_#0009]">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#47402d] px-4 py-3 sm:px-5">
+                        <div class="flex items-center gap-2 font-sans text-sm font-semibold">
+                            <Terminal
+                                size={18}
+                                aria-hidden="true"
+                                class="text-rocky-yellow"
+                            />
+                            Compiler example
+                        </div>
+                        <div
+                            role="tablist"
+                            aria-label="Compiler example format"
+                            class="flex gap-1 rounded-lg bg-[#282419] p-1 text-xs"
+                        >
+                            {examples.map(({ id, label }, index) => (
+                                <button
+                                    id={id + "-example-tab"}
+                                    type="button"
+                                    role="tab"
+                                    aria-controls={id + "-example-panel"}
+                                    aria-selected={
+                                        index === 0 ? "true" : "false"
+                                    }
+                                    tabindex={index === 0 ? 0 : -1}
+                                    class="cursor-pointer rounded-md px-3 py-1.5 text-[#d3cbb7] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rocky-yellow aria-selected:bg-rocky-yellow aria-selected:text-rocky-ink"
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
 
-        <!-- BOTTOM BAR -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 bg-black text-[#f5f0e8]">
-            <div
-                class="flex items-center px-6 py-4 text-[0.62rem] tracking-[0.12em] uppercase opacity-50 border-b-2 sm:border-b-0 sm:border-r-4 border-[#f5f0e8]"
-                style="font-family:'Space Mono',monospace;"
-            >
-                LLVM OrcJIT backend
-            </div>
-            <div
-                class="flex items-center px-6 py-4 text-[0.62rem] tracking-[0.12em] uppercase opacity-50 border-b-2 sm:border-b-0 sm:border-r-4 border-[#f5f0e8]"
-                style="font-family:'Space Mono',monospace;"
-            >
-                Built in public
-            </div>
-            <div
-                class="flex items-center px-6 py-4 text-[0.62rem] tracking-[0.12em] uppercase opacity-50"
-                style="font-family:'Space Mono',monospace;"
-            >
-                VIT OSS Systems Community
-            </div>
-        </div>
+                    {examples.map(({ id, filename, tokens }, index) => (
+                        <div
+                            id={id + "-example-panel"}
+                            role="tabpanel"
+                            aria-labelledby={id + "-example-tab"}
+                            tabindex="0"
+                            hidden={index !== 0}
+                            class="min-h-52 overflow-x-auto px-5 py-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rocky-yellow sm:px-7"
+                        >
+                            <p class="text-xs text-[#bcb298]">{filename}</p>
+                            <pre class="mt-5 font-rocky-body text-sm leading-7 sm:text-base"><code>{
+                                tokens.map(({ text, accent }) => (
+                                    <span class:list={[accent && "text-rocky-yellow"]}>{text}</span>
+                                ))
+                            }</code></pre>
+                        </div>
+                    ))}
+                </div>
+                <figcaption class="mt-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2 font-sans text-sm text-docs-muted">
+                    <span>Adding two integers, from source to IR.</span>
+                    <a
+                        href={exampleUrl}
+                        class="inline-flex items-center gap-1 rounded-sm font-semibold text-docs-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                    >
+                        View test fixture
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                    </a>
+                </figcaption>
+            </figure>
+        </section>
     </main>
 </Default>
+
+<script>
+    const tabs = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+            "#compiler-example [role='tab']",
+        ),
+    );
+
+    function activateTab(activeTab: HTMLButtonElement) {
+        for (const tab of tabs) {
+            const selected = tab === activeTab;
+            tab.setAttribute("aria-selected", String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            const panel = document.getElementById(
+                tab.getAttribute("aria-controls") ?? "",
+            );
+            if (panel) panel.hidden = !selected;
+        }
+    }
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => activateTab(tab));
+        tab.addEventListener("keydown", (event) => {
+            let nextIndex: number;
+            switch (event.key) {
+                case "ArrowRight":
+                    nextIndex = (index + 1) % tabs.length;
+                    break;
+                case "ArrowLeft":
+                    nextIndex = (index - 1 + tabs.length) % tabs.length;
+                    break;
+                case "Home":
+                    nextIndex = 0;
+                    break;
+                case "End":
+                    nextIndex = tabs.length - 1;
+                    break;
+                default:
+                    return;
+            }
+            event.preventDefault();
+            const nextTab = tabs[nextIndex];
+            activateTab(nextTab);
+            nextTab.focus();
+        });
+    });
+</script>
