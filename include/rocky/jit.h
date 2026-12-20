@@ -8,8 +8,7 @@
  * @ingroup JIT
  *
  * This API accepts LLVM modules that a caller has already built. It does not
- * compile Rocky source code into LLVM IR. Students can use it to run a module
- * from a separate IR-generation exercise.
+ * compile Rocky source code into LLVM IR.
  */
 
 #ifndef ROCKY_JIT_H
@@ -56,11 +55,13 @@ LLVMModuleRef jit_new_module(JITContext* ctx, const char* name);
 /**
  * @brief Adds a completed LLVM module to the JIT.
  * @param ctx Initialized JIT context.
- * @param module Module to submit.
+ * @param module Module built in the initialized JIT's LLVM context.
  * @return true when LLVM accepts the module; false when submission fails.
  *
  * This function takes ownership of @p module, including when submission
- * fails. Do not use or dispose of the module after this call.
+ * fails. Do not use or dispose of the module after this call. The JIT rejects
+ * modules from other contexts. The caller still owns the context of a rejected
+ * module.
  */
 bool jit_bake(JITContext* ctx, LLVMModuleRef module);
 

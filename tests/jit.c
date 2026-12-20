@@ -27,7 +27,10 @@ static LLVMModuleRef constant_module(void) {
 }
 
 static void test_submit_lookup_and_call(void) {
-    TEST_ASSERT_TRUE(jit_bake(&jit, constant_module()));
+    LLVMModuleRef module = constant_module();
+    // Exercise the native assembly parser without adding any machine instructions.
+    LLVMSetModuleInlineAsm2(module, ".text\n", sizeof(".text\n") - 1);
+    TEST_ASSERT_TRUE(jit_bake(&jit, module));
     LLVMOrcExecutorAddress address = jit_lookup_function(&jit, "answer");
     TEST_ASSERT_TRUE(address != 0);
     int32_t (*answer)(void) = (int32_t (*)(void))(uintptr_t)address;
@@ -53,9 +56,18 @@ static void test_duplicate_and_missing_symbols_fail(void) {
     TEST_ASSERT_EQUAL_UINT64(0, jit_lookup_function(&jit, "call_host"));
 }
 
+static void test_reject_module_from_another_context(void) {
+    LLVMContextRef other_context = LLVMContextCreate();
+    LLVMModuleRef module = LLVMModuleCreateWithNameInContext("other", other_context);
+
+    TEST_ASSERT_FALSE(jit_bake(&jit, module));
+    LLVMContextDispose(other_context);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_submit_lookup_and_call);
     RUN_TEST(test_duplicate_and_missing_symbols_fail);
+    RUN_TEST(test_reject_module_from_another_context);
     return UNITY_END();
 }

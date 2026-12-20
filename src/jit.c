@@ -18,7 +18,8 @@ static void jit_error_report(void* ctx, LLVMErrorRef error) {
 
 bool jit_init(JITContext* ctx) {
     *ctx = (JITContext){0};
-    if (LLVMInitializeNativeTarget() || LLVMInitializeNativeAsmPrinter()) {
+    if (LLVMInitializeNativeTarget() || LLVMInitializeNativeAsmPrinter() ||
+        LLVMInitializeNativeAsmParser()) {
         fprintf(stderr, "JIT error: native target is unavailable\n");
         return false;
     }
@@ -41,6 +42,12 @@ LLVMModuleRef jit_new_module(JITContext* ctx, const char* name) {
 }
 
 bool jit_bake(JITContext* ctx, LLVMModuleRef module) {
+    if (LLVMGetModuleContext(module) != ctx->context) {
+        fprintf(stderr, "JIT error: module must use this JIT's LLVM context\n");
+        LLVMDisposeModule(module);
+        return false;
+    }
+
     LLVMOrcThreadSafeModuleRef ts_module =
         LLVMOrcCreateNewThreadSafeModule(module, ctx->orc_context);
     LLVMOrcJITDylibRef library = LLVMOrcLLJITGetMainJITDylib(ctx->jit);
