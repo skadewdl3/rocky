@@ -61,6 +61,11 @@ function parseRecording(value: unknown, pageUrl: URL): Recording | undefined {
     };
 }
 
+function sessionNumber(title: string): number {
+    const match = /^(\d+)\s*-/.exec(title);
+    return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
 export function parseSessionResources(manifest: unknown, pageUrl: URL): SessionResource[] {
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return [];
 
@@ -82,7 +87,8 @@ export function parseSessionResources(manifest: unknown, pageUrl: URL): SessionR
             recording: parseRecording(meta.video, pageUrl),
         });
     }
-    return resources;
+    // A deck's folder name can differ from the session number in its title.
+    return resources.sort((a, b) => sessionNumber(a.title) - sessionNumber(b.title));
 }
 
 export async function loadSessionResources(pageUrl: URL): Promise<SessionResource[]> {

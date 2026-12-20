@@ -4,6 +4,26 @@ import { parseSessionResources } from "./session-resources";
 const site = new URL("https://rocky.example/sessions-and-resources");
 
 describe("sessions and resources manifest", () => {
+    test("orders sessions by title number and keeps other resources in their original order", () => {
+        const resources = parseSessionResources({
+            "/10-tenth": { title: "10 - Tenth session" },
+            "/3-compiler-readiness": { title: "5 - Recap and LLVM IR Code Generation" },
+            "/grammar": { title: "Rocky Language Grammar" },
+            "/3-tokenization-and-parsing": { title: "3 - Tokenization and Parsing", pdf: false },
+            "/4-type-checking": { title: "4 - Type Checking", pdf: false },
+            "/helpful-resources": { title: "Helpful Resources" },
+        }, site);
+
+        expect(resources.map(({ slug }) => slug)).toEqual([
+            "3-tokenization-and-parsing",
+            "4-type-checking",
+            "3-compiler-readiness",
+            "10-tenth",
+            "grammar",
+            "helpful-resources",
+        ]);
+    });
+
     test("preserves Typst deck metadata and builds a canonical resource link", () => {
         const [deck] = parseSessionResources({
             "/1-community-kickoff": {
