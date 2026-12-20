@@ -161,9 +161,32 @@ function sourceDeclaration(source: string, line: number, member: string): string
     }
 }
 
+// Moxygen emits literal pipes in inline code inside GFM tables. Escape them
+// before parsing, otherwise the parser treats the operator as a column break.
+function fixGeneratedTables(source: string): string {
+    let fence: string | undefined;
+    return source.split("\n").map((line) => {
+        const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+        if (marker) {
+            if (!fence) fence = marker;
+            else if (marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
+            return line;
+        }
+        if (fence || !/^\s*\|/.test(line)) return line;
+        return line.replace(/(`+)([^`]*?)\1/g, (code) => code.replace(/(?<!\\)\|/g, "\\|"));
+    }).join("\n");
+}
+
 export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>, sourceBase?: string, readSource?: (path: string) => string | undefined): Map<string, string> {
     const docs = new Map(Array.from(files, ([name, source]) => {
-        const ast = markdown.parse(source);
+        const ast = markdown.parse(fixGeneratedTables(source));
+        for (const node of ast.children) {
+            if (node.type !== "heading" || node.depth !== 2 || node.children.length !== 1) continue;
+            const text = node.children[0];
+            if (text.type !== "text") continue;
+            if (text.value === "Classes") text.value = "Data Structures";
+            else if (text.value === "Class Definitions") text.value = "Data Structure Definitions";
+        }
         return ["/docs/" + encodeURIComponent(name), { name, ast, aliases: removeRepeatedSymbols(ast) }];
     }));
 

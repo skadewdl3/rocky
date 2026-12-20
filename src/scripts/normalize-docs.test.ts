@@ -103,3 +103,20 @@ test("cleans anonymous C type names and opens source links in a new tab", () => 
     expect(html).not.toContain("@123");
     expect(html).toContain('target="_blank" rel="noopener noreferrer"');
 });
+
+test("renders C headings and pipe operators in generated tables", () => {
+    const input = [
+        "## Classes", "", "## Class Definitions", "",
+        "| Name | Description |", "| --- | --- |",
+        "| `TOKEN_PIPE` | Source token `|`. |",
+        "| `TOKEN_PIPEPIPE` | Source token `||`. |", "",
+        "```c", "| `|`", "```",
+    ].join("\n");
+    const output = normalizeGeneratedDocs(new Map([["Lexer.md", input]])).get("Lexer.md")!;
+    const html = renderDocsMarkdown(output);
+    expect(html).toContain("<h2 id=\"data-structures\">Data Structures</h2>");
+    expect(html).toContain("Data Structure Definitions</h2>");
+    expect(html).toContain("Source token <code>|</code>.");
+    expect(html).toContain("Source token <code>||</code>.");
+    expect(html).toContain("| `|`");
+});
