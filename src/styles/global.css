@@ -202,3 +202,11 @@
         border-color: color-mix(in srgb, var(--docs-border) 23%, transparent);
     }
 }
+
+[data-slide-viewport] {
+    scrollbar-gutter: stable both-edges;
+}
+
+[data-slide-pages].pdfViewer.removePageBorders .page {
+    margin-block-end: 0;
+}

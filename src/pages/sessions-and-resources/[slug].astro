@@ -1,0 +1,187 @@
+---
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, ExternalLink, Play } from "@lucide/astro";
+import pdfViewerStyles from "pdfjs-dist/web/pdf_viewer.css?url";
+import Default from "../../layouts/Default.astro";
+import { loadSessionResources } from "../../lib/session-resources";
+
+export const prerender = false;
+
+const resource = (await loadSessionResources(Astro.url)).find(({ slug }) => slug === Astro.params.slug);
+if (!resource) return Astro.redirect("/sessions-and-resources");
+
+const { pdfHref, recording } = resource;
+---
+
+<Default title={resource.title + " — Sessions & Resources"}>
+    {pdfHref && <link slot="styles" rel="stylesheet" href={pdfViewerStyles} />}
+
+    <main class="mx-auto max-w-6xl px-4 py-7 font-sans sm:px-6 sm:py-10 lg:px-8">
+        <nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-2 text-sm text-docs-muted">
+            <a href="/sessions-and-resources" class="inline-flex items-center gap-1.5 rounded-sm font-medium text-docs-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent">
+                <ArrowLeft size={15} aria-hidden="true" />
+                Sessions &amp; Resources
+            </a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" class="wrap-anywhere">{resource.title}</span>
+        </nav>
+
+        <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0 max-w-2xl">
+                <h1 class="text-[clamp(2rem,5vw,3.5rem)] leading-tight font-semibold tracking-[-0.045em] wrap-anywhere">
+                    {resource.title}
+                </h1>
+                {resource.description && (
+                    <p class="mt-2 leading-relaxed text-docs-muted">{resource.description}</p>
+                )}
+            </div>
+
+            {pdfHref && (
+                <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        href={pdfHref}
+                        download
+                        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-rocky-yellow px-4 text-sm font-semibold text-rocky-ink no-underline hover:bg-[#fff066] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                    >
+                        <Download size={17} aria-hidden="true" />
+                        Download PDF
+                    </a>
+                    {recording && (
+                        <a href="#recording" class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-docs-border/40 px-4 text-sm font-semibold hover:bg-docs-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent">
+                            <Play size={15} aria-hidden="true" />
+                            Recording
+                        </a>
+                    )}
+                </div>
+            )}
+        </div>
+
+        {pdfHref && (
+            <section
+                aria-label="Slide reader"
+                data-slide-reader
+                data-pdf-url={pdfHref}
+                class="overflow-hidden rounded-xl border border-docs-border/25 bg-docs-surface"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-docs-border/20 px-3 py-2.5 sm:px-4">
+                    <output data-slide-page class="min-w-0 text-sm font-semibold text-docs-muted" aria-live="polite">Slides</output>
+                    <div class="flex items-center gap-1.5" role="group" aria-label="Slide navigation">
+                        <button
+                            data-slide-prev
+                            type="button"
+                            disabled
+                            aria-label="Previous slide"
+                            class="grid size-11 place-items-center rounded-lg border border-docs-border/30 hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-docs-accent disabled:opacity-40"
+                        ><ChevronLeft size={20} aria-hidden="true" /></button>
+                        <button
+                            data-slide-next
+                            type="button"
+                            disabled
+                            aria-label="Next slide"
+                            class="grid size-11 place-items-center rounded-lg border border-docs-border/30 hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-docs-accent disabled:opacity-40"
+                        ><ChevronRight size={20} aria-hidden="true" /></button>
+                    </div>
+                </div>
+
+                <div data-slide-stage class="relative aspect-(--slide-aspect) max-h-[74svh] min-h-56 bg-docs-code [--slide-aspect:16/10]">
+                    <div
+                        data-slide-viewport
+                        role="region"
+                        aria-label="PDF page. Use the left and right arrow keys to change slides."
+                        tabindex="0"
+                        class="absolute inset-0 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-docs-accent"
+                    >
+                        <div data-slide-pages class="pdfViewer"></div>
+                    </div>
+                    <div data-slide-status class="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center text-sm text-docs-muted" role="status">
+                        Loading slides…
+                    </div>
+                    <noscript>
+                        <p class="absolute inset-0 grid place-items-center bg-docs-code p-5 text-center text-sm">
+                            Open the PDF download to read the slides with JavaScript turned off.
+                        </p>
+                    </noscript>
+                </div>
+            </section>
+        )}
+
+        {recording && (
+            <section id="recording" aria-labelledby="recording-heading" class="mt-9 scroll-mt-6">
+                <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="recording-heading" class="text-2xl font-semibold tracking-tight">Recording</h2>
+                    <a
+                        href={recording.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-sm font-medium text-docs-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent"
+                    >
+                        Open recording in a new tab
+                        <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                </div>
+                {recording.embedHref && (
+                    <div data-recording-player class="relative grid aspect-video w-full place-items-center overflow-hidden rounded-xl border border-docs-border/25 bg-[#181610]">
+                        <button
+                            data-load-recording
+                            type="button"
+                            class="inline-flex min-h-12 items-center gap-2 rounded-full bg-rocky-yellow px-5 text-sm font-semibold text-rocky-ink hover:bg-[#fff066] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rocky-yellow"
+                        >
+                            <Play size={18} aria-hidden="true" />
+                            Play recording
+                        </button>
+                        <template data-recording-frame>
+                            <iframe
+                                src={recording.embedHref}
+                                title={resource.title + " recording"}
+                                class="absolute inset-0 size-full border-0"
+                                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                            ></iframe>
+                        </template>
+                        <noscript>
+                            <p class="absolute inset-0 grid place-items-center bg-[#181610] px-5 text-center text-sm text-rocky-paper">
+                                Use the recording link above to watch.
+                            </p>
+                        </noscript>
+                    </div>
+                )}
+                {recording.isVideoFile && (
+                    <video
+                        src={recording.href}
+                        controls
+                        playsinline
+                        preload="none"
+                        class="aspect-video w-full rounded-xl border border-docs-border/25 bg-[#181610]"
+                    >
+                        <a href={recording.href}>Open the recording</a>
+                    </video>
+                )}
+            </section>
+        )}
+    </main>
+</Default>
+
+<script>
+    const slideReader = document.querySelector<HTMLElement>("[data-slide-reader]");
+    if (slideReader) {
+        import("../../scripts/pdf-slide-viewer")
+            .then(({ mountPdfSlideViewer }) => mountPdfSlideViewer(slideReader))
+            .catch((error) => {
+                console.error("Unable to load the slide reader", error);
+                const status = slideReader.querySelector<HTMLElement>("[data-slide-status]");
+                if (status) {
+                    status.textContent = "Could not load the slide reader. Use Download PDF to open the original.";
+                    status.hidden = false;
+                }
+            });
+    }
+
+    const player = document.querySelector("[data-recording-player]");
+    const loadRecording = player?.querySelector("[data-load-recording]");
+    const frameTemplate = player?.querySelector<HTMLTemplateElement>("[data-recording-frame]");
+    if (player && loadRecording && frameTemplate) {
+        loadRecording.addEventListener("click", () => {
+            player.replaceChildren(frameTemplate.content.cloneNode(true));
+            player.querySelector("iframe")?.focus();
+        });
+    }
+</script>
