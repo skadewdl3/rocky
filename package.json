@@ -19,6 +19,7 @@
     "@tailwindcss/vite": "^4.2.4",
     "astro": "^6.1.10",
     "moxygen": "^2.1.19",
+    "pdfjs-dist": "6.5.438",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",

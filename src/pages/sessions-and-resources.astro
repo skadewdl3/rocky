@@ -1,70 +1,11 @@
 ---
-import { ArrowUpRight, Play, Presentation } from "@lucide/astro";
+import { ArrowRight, Play, Presentation } from "@lucide/astro";
 import Default from "../layouts/Default.astro";
+import { loadSessionResources } from "../lib/session-resources";
 
 export const prerender = false;
 
-interface Resource {
-    pdfUrl?: string;
-    title: string;
-    description?: string;
-    date?: { label: string; datetime?: string };
-    video?: string;
-}
-
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-
-function formatResourceDate(value: unknown): Resource["date"] {
-    if (typeof value !== "string" || !value.trim()) return;
-    const label = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
-        const date = new Date(label + "T00:00:00Z");
-        if (Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === label) {
-            return { label: dateFormat.format(date), datetime: label };
-        }
-    }
-    return { label };
-}
-
-function recordingUrl(value: unknown): Resource["video"] {
-    if (typeof value !== "string" || !value.trim()) return;
-    try {
-        const url = new URL(value, Astro.url);
-        if (url.protocol === "https:" || url.protocol === "http:") return url.href;
-    } catch {
-        // A deck can still be displayed when its recording URL is invalid.
-    }
-}
-
-async function loadResources(): Promise<Resource[]> {
-    try {
-        const response = await fetch(new URL("/slides.json", Astro.url));
-        if (!response.ok) return [];
-        const manifest: unknown = await response.json();
-        if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return [];
-
-        const resources: Resource[] = [];
-        for (const [key, value] of Object.entries(manifest)) {
-            if (!/^\/[^/]+$/.test(key) || !value || typeof value !== "object") continue;
-            const slug = key.slice(1);
-            const meta = value as Record<string, unknown>;
-            resources.push({
-                pdfUrl: meta.pdf === false ? undefined : "/" + encodeURIComponent(slug) + ".pdf",
-                title: typeof meta.title === "string" && meta.title.trim()
-                    ? meta.title.trim()
-                    : slug.replace(/[-_]+/g, " "),
-                description: typeof meta.description === "string" ? meta.description.trim() : undefined,
-                date: formatResourceDate(meta.date),
-                video: recordingUrl(meta.video),
-            });
-        }
-        return resources;
-    } catch {
-        return [];
-    }
-}
-
-const resources = await loadResources();
+const resources = await loadSessionResources(Astro.url);
 ---
 
 <Default title="Sessions & Resources — Rocky">
@@ -79,7 +20,7 @@ const resources = await loadResources();
                     Sessions &amp; Resources
                 </h1>
                 <p class="mt-5 max-w-xl text-base leading-relaxed text-docs-muted sm:text-lg">
-                    Browse community sessions and reference decks. Open slides as PDFs and watch recordings when available.
+                    Browse community sessions and reference decks. Read slides and watch available recordings on the site.
                 </p>
             </div>
         </section>
@@ -109,7 +50,7 @@ const resources = await loadResources();
                             <article class="flex h-full min-w-0 flex-col rounded-xl border border-docs-border/25 bg-docs-surface p-5 sm:p-6">
                                 <div class="mb-4 flex items-center justify-between gap-3">
                                     <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-rocky-yellow text-rocky-ink">
-                                        {resource.pdfUrl ? <Presentation size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+                                        {resource.pdfHref ? <Presentation size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
                                     </span>
                                     {resource.date && (
                                         resource.date.datetime ? (
@@ -125,28 +66,29 @@ const resources = await loadResources();
                                 )}
 
                                 <div class="mt-auto flex flex-wrap items-center gap-2.5 pt-5">
-                                    {resource.pdfUrl && (
+                                    {resource.pdfHref && (
                                         <a
-                                            href={resource.pdfUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                                            href={resource.href}
                                             class="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-rocky-yellow px-4 text-sm font-semibold text-rocky-ink no-underline hover:bg-[#fff066] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
                                         >
-                                            Open PDF
-                                            <span class="sr-only"> for {resource.title} (opens in a new tab)</span>
-                                            <ArrowUpRight size={16} aria-hidden="true" class="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+                                            View slides
+                                            <span class="sr-only"> for {resource.title}</span>
+                                            <ArrowRight size={16} aria-hidden="true" class="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
                                         </a>
                                     )}
-                                    {resource.video && (
+                                    {resource.recording && (
                                         <a
-                                            href={resource.video}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-docs-border/40 px-4 text-sm font-semibold text-docs-fg no-underline hover:border-docs-accent hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
+                                            href={resource.href + "#recording"}
+                                            class:list={[
+                                                "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors",
+                                                resource.pdfHref
+                                                    ? "border-docs-border/40 text-docs-fg hover:border-docs-accent hover:bg-docs-bg"
+                                                    : "border-transparent bg-rocky-yellow text-rocky-ink hover:bg-[#fff066]",
+                                            ]}
                                         >
                                             <Play size={15} aria-hidden="true" />
                                             Watch recording
-                                            <span class="sr-only"> for {resource.title} (opens in a new tab)</span>
+                                            <span class="sr-only"> for {resource.title}</span>
                                         </a>
                                     )}
                                 </div>
