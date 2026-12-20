@@ -14,8 +14,8 @@
 
 /** A key made from a byte range. The map does not copy the bytes. */
 typedef struct {
-	const void* data;
-	size_t length;
+	const void* data; /**< First key byte. May be NULL for an empty key. */
+	size_t length;    /**< Number of bytes to hash and compare. */
 } HashMapKey;
 
 /** One key-value entry in a hash map bucket. */
@@ -46,10 +46,30 @@ HashMap* create_hashmap(int capacity);
  */
 void free_hashmap(HashMap* map);
 
-/** Byte-slice operations. Key bytes must remain valid while stored. */
+/**
+ * @brief Looks up a key by its length and byte contents.
+ * @return Stored value, or NULL for a missing key or invalid input.
+ *
+ * Use @ref hashmap_contains_key to distinguish a stored NULL from a missing key.
+ */
 void* hashmap_get_key(HashMap* map, HashMapKey key);
+
+/** Returns 1 for a stored key, even if its value is NULL, and 0 otherwise. */
 int hashmap_contains_key(HashMap* map, HashMapKey key);
+
+/**
+ * @brief Inserts a byte range as a key or updates the value of an existing key.
+ * @return false for invalid input or allocation failure, otherwise true.
+ *
+ * The map keeps the original key pointer on update. Keep the stored bytes
+ * valid and unchanged until you remove the key or free the map.
+ */
 bool hashmap_set_key(HashMap* map, HashMapKey key, void* value);
+
+/**
+ * @brief Removes the entry without freeing the key bytes or value.
+ * @return Previous value, or NULL for a missing key, a NULL value, or invalid input.
+ */
 void* hashmap_delete_key(HashMap* map, HashMapKey key);
 
 /**

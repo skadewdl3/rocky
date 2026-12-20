@@ -89,12 +89,12 @@ typedef enum {
     EXPR_IDENT,  /**< Name that semantic analysis resolves to a declaration. */
     EXPR_UNARY,  /**< One-operand operation, including address and dereference. */
     EXPR_BINARY, /**< Two-operand operation. */
-    EXPR_CAST,   /**< Explicit cast written with `as`. */
+    EXPR_CAST,   /**< Explicit or implicit cast. */
     EXPR_CALL,   /**< Function call. */
     EXPR_ARRAY,  /**< Fixed-size array literal. */
     EXPR_RECORD, /**< Struct literal. */
     EXPR_FIELD,  /**< Struct field access with `.`. */
-    EXPR_INDEX   /**< Array or pointer indexing with `[]`. */
+    EXPR_INDEX   /**< Array indexing with `[]`. */
 } ExprKind;
 
 /** Linked list of expressions, used for arguments and array elements. */
@@ -133,7 +133,7 @@ struct Expr {
         struct {
             uint64_t magnitude; /**< Absolute value before contextual typing. */
             bool negative;      /**< True when source has a leading minus. */
-        } integer;
+        } integer; /**< Sign and magnitude of an integer literal. */
         double fval;            /**< Floating-point value. */
         int bval;               /**< Boolean value, stored as zero or one. */
 
@@ -142,23 +142,23 @@ struct Expr {
         struct {
             UnaryOp op;         /**< Operation to apply. */
             Expr* operand;      /**< The single input expression. */
-        } unary;
+        } unary; /**< Prefix operator and its operand. */
 
         struct {
             BinaryOp op;        /**< Operation to apply. */
             Expr* lhs;          /**< Left input expression. */
             Expr* rhs;          /**< Right input expression. */
-        } binary;
+        } binary; /**< Infix operator and its two operands. */
 
         struct {
-            TypeKind to;        /**< Destination type written after `as`. */
+            TypeKind to;        /**< Destination type of the conversion. */
             Expr* operand;      /**< Value being converted. */
-        } cast;
+        } cast; /**< Explicit or implicit type conversion. */
 
         struct {
             Expr* callee;       /**< Expression that names the function. */
             ExprList* args;     /**< Call arguments in source order. */
-        } call;
+        } call; /**< Function and argument list. */
 
         ExprList* elements;     /**< Array elements in source order. */
         FieldInit* fields;      /**< Values in a struct literal. */
@@ -167,17 +167,17 @@ struct Expr {
             Expr* base;         /**< Struct expression being accessed. */
             Token name;         /**< Field name from source. */
             const Param* field; /**< Resolved field declaration, set by sema. */
-        } field;
+        } field; /**< Field access on a struct value. */
 
         struct {
             Expr* base;         /**< Array or pointer expression. */
             Expr* index;        /**< Index expression, required to have type usize. */
-        } subscript;
+        } subscript; /**< Array access by index. */
 
         struct {
             const char* start;  /**< First byte of the string contents. */
             int len;            /**< Number of bytes in the string contents. */
-        } str;
+        } str; /**< Source bytes inside the string quotes. */
     } as;
 };
 

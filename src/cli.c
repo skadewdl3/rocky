@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Register compiler options and parse command-line arguments.
+ * @ingroup Core
+ */
+
 #include <rocky/cli.h>
 #include <rocky/pass/input.h>
 #include <rocky/pass/lexer.h>
@@ -17,12 +23,14 @@ struct RockyCliParser {
     int help_requested;                 /**< Non-zero when -h or --help was used. */
 };
 
+/** Usage forms for file input and inline source, followed by a NULL pointer. */
 static const char* const ROCKY_CLI_USAGES[] = {
     "rocky [options] <file>",
     "rocky [options] -c \"<code>\"",
     NULL,
 };
 
+/** Copies an error message into the optional output buffer. */
 static void write_err(char* errbuf, size_t errbuf_size, const char* message) {
     if (errbuf && errbuf_size > 0) {
         snprintf(errbuf, errbuf_size, "%s", message);

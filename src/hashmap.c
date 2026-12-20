@@ -1,8 +1,15 @@
+/**
+ * @file
+ * @brief Store byte ranges and string keys in a hash table with separate chains.
+ * @ingroup Core
+ */
+
 #include "rocky/adt/hashmap.h"
 #include <stdlib.h>
 #include <string.h>
 
 
+/** Hashes the bytes in a map key. */
 static unsigned long hashmap_hash(HashMapKey key) {
 	unsigned long hash = 5381;
 	const unsigned char* bytes = key.data;
@@ -12,11 +19,13 @@ static unsigned long hashmap_hash(HashMapKey key) {
 	return hash;
 }
 
+/** Compares two keys by length and byte contents. */
 static int hashmap_key_equal(HashMapKey left, HashMapKey right) {
 	return left.length == right.length &&
 	       (left.length == 0 || memcmp(left.data, right.data, left.length) == 0);
 }
 
+/** Creates a byte-range key for a null-terminated string. */
 static HashMapKey hashmap_c_string_key(const char* key) {
 	return (HashMapKey){key, key ? strlen(key) : 0};
 }

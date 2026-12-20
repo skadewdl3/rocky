@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Parser pass options and the context key for the syntax tree.
+ * @ingroup Core
+ */
+
 #ifndef ROCKY_PASS_PARSER_H
 #define ROCKY_PASS_PARSER_H
 

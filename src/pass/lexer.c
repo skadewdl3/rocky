@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Collect tokens and report lexical errors before parsing.
+ * @ingroup Core
+ */
+
 #include <rocky/pass/lexer.h>
 
 #include <rocky/arena.h>

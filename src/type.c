@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Compare types and select lossless numeric conversions.
+ * @ingroup Parser
+ */
+
 #include <rocky/parser/sema/type.h>
 #include <limits.h>
 

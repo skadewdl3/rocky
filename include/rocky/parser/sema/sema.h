@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Name resolution, semantic checks, and diagnostics.
+ * @ingroup Parser
+ */
+
 #ifndef ROCKY_SEMA_H
 #define ROCKY_SEMA_H
 

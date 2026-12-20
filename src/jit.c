@@ -13,6 +13,7 @@
 /** Maximum length of an automatically generated module name. */
 #define MODULE_NAME_MAX 256
 
+/** Creates a new mutable LLVM module when required. */
 static void jit_verify_module_mutable(JITContext* ctx) {
     if (ctx->should_create_module) {
         char namebuf[MODULE_NAME_MAX] = {0};

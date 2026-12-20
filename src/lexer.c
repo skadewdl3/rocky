@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Scan source text and track the start position of each token.
+ * @ingroup Lexer
+ */
+
 #include <rocky/lexer/lexer.h>
 #include <rocky/lexer/token.h>
 #include <stdbool.h>
@@ -13,11 +19,12 @@ void lexer_init(Lexer* lexer, const char* source) {
     lexer->column = 1;
 }
 
+/** Returns whether the lexer cursor reached the source terminator. */
 static bool is_at_end(Lexer* lexer) {
     return *lexer->current == '\0';
 }
 
-// read next char, consume and return
+/** Consumes and returns one character while updating the source position. */
 static char lexer_advance(Lexer* lexer) {
     if (*lexer->current == '\n') {
         lexer->line++;
@@ -29,19 +36,19 @@ static char lexer_advance(Lexer* lexer) {
     return lexer->current[-1];
 }
 
-// read next char, don't consume
+/** Returns the character at the lexer cursor without consuming it. */
 static char peek(Lexer* lexer) {
     return *lexer->current;
 }
 
-// peek+1, don't consume
+/** Returns the character after the cursor, or the source terminator. */
 static char peek_next(Lexer* lexer) {
     if (is_at_end(lexer))
         return '\0';
     return lexer->current[1]; // ptr[N]=*(ptr + N)
 }
 
-// remove whitespace, track lines
+/** Consumes spaces, line breaks, and line comments. */
 static void skip_whitespace(Lexer* lexer) {
 
     for (;;) {
@@ -72,7 +79,7 @@ static void skip_whitespace(Lexer* lexer) {
     }
 }
 
-// create token
+/** Builds a token from the current source slice and start position. */
 static Token make_token(Lexer* lexer, TokenKind type) {
 
     Token token;
@@ -84,7 +91,7 @@ static Token make_token(Lexer* lexer, TokenKind type) {
     return token;
 }
 
-// lexeme points to the error message string
+/** Builds an error token whose text is the supplied message. */
 static Token error_token(Lexer* lexer, const char* message) {
     Token token;
     token.type = TOKEN_ERROR;
@@ -95,6 +102,7 @@ static Token error_token(Lexer* lexer, const char* message) {
     return token;
 }
 
+/** Consumes the expected character when it is next in the source. */
 static bool match(Lexer* lexer, char expected) {
     if (is_at_end(lexer))
         return false;
@@ -104,7 +112,7 @@ static bool match(Lexer* lexer, char expected) {
     return true;
 }
 
-// Literal tokens
+/** Scans a quoted string and checks its escape sequences. */
 static Token string(Lexer* lexer) {
     while (!is_at_end(lexer) && peek(lexer) != '"' && peek(lexer) != '\n' &&
            peek(lexer) != '\r') {
@@ -134,15 +142,17 @@ static Token string(Lexer* lexer) {
     return make_token(lexer, TOKEN_STRING);
 }
 
+/** Returns whether a character is an ASCII decimal digit. */
 static bool digit(char c) {
     return c >= '0' && c <= '9';
 }
 
+/** Returns whether a character can start an identifier. */
 static bool letter(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
 }
 
-// handle numbers - int & float
+/** Scans an integer or floating-point literal. */
 static Token number(Lexer* lexer) {
 
     while (digit(peek(lexer)))
@@ -168,6 +178,7 @@ static Token number(Lexer* lexer) {
     return make_token(lexer, floating ? TOKEN_FLOAT : TOKEN_INT);
 }
 
+/** Returns the keyword kind for the scanned identifier, if any. */
 static TokenKind identifier_type(Lexer* lexer) {
     static const struct {
         const char* name;
@@ -210,7 +221,7 @@ static TokenKind identifier_type(Lexer* lexer) {
     return TOKEN_IDENTIFIER;
 }
 
-// check identifier
+/** Scans an identifier and maps reserved words to token kinds. */
 static Token identifier(Lexer* lexer) {
     while (letter(peek(lexer)) || digit(peek(lexer)))
         lexer_advance(lexer);

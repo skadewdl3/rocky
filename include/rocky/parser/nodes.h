@@ -53,49 +53,49 @@ typedef struct Stmt {
             TypeExpr* type; /**< Optional declared type, or NULL for inference. */
             Token name;     /**< Variable name. */
             Expr* expr;     /**< Initial value required by a declaration. */
-        } declaration_stmt;
+        } declaration_stmt; /**< Variable declaration and initializer. */
 
         struct {
             Expr* expr; /**< Expression to evaluate. */
-        } expr_stmt;
+        } expr_stmt; /**< Expression statement or empty statement. */
         struct {
             Expr* cond;      /**< Condition expression. */
             Stmt* body;      /**< Statement executed when true. */
             Stmt* else_body; /**< Optional statement executed when false. */
-        } if_stmt;
+        } if_stmt; /**< Conditional branches. */
         struct {
             Expr* cond; /**< Condition checked before each iteration. */
             Stmt* body; /**< Loop body. */
-        } while_stmt;
+        } while_stmt; /**< Loop with a test before each iteration. */
         struct {
             Stmt* declaration; /**< Initialization statement. */
             Expr* cond;         /**< Loop condition. */
             Stmt* update;       /**< Update statement after each iteration. */
             Stmt* body;         /**< Loop body. */
-        } for_stmt;
+        } for_stmt; /**< Loop with initialization, test, and update. */
         struct {
             Expr* value; /**< Returned expression, or NULL for `return;`. */
-        } return_stmt;
+        } return_stmt; /**< Function exit with an optional value. */
         struct {
             Stmt* body; /**< First statement in the block. */
-        } block_stmt;
+        } block_stmt; /**< Statements in a local scope. */
         struct {
             Token name;           /**< Function name. */
             Param* params;        /**< Parameters in source order. */
             Stmt* body;           /**< Function body, or NULL for a prototype. */
             TypeExpr* return_type;/**< Declared result type. */
-        } func_stmt;
+        } func_stmt; /**< Function definition or external prototype. */
         struct {
             Token name;           /**< Struct name. */
             Param* fields;        /**< Fields in declaration order. */
             bool external;        /**< True when layout is provided by foreign code. */
             bool layout_checked;  /**< True after the checker validates its layout. */
-        } record_stmt;
+        } record_stmt; /**< Struct declaration and layout state. */
         struct {
             Expr* target; /**< Place expression that receives the assigned value. */
             TokenKind op; /**< Assignment operator, including compound forms. */
             Expr* value;  /**< Expression assigned to the target. */
-        } assign_stmt;
+        } assign_stmt; /**< Assignment or update of a writable expression. */
     } defi;
 } Stmt;
 
@@ -113,15 +113,15 @@ struct TypeExpr {
     union {
         struct {
             TypeExpr* base; /**< Type pointed to. */
-        } pointer;
+        } pointer; /**< Type of the object at the pointer address. */
         struct {
             Token name;        /**< Struct name. */
             Stmt* declaration;/**< Struct declaration that defines the type. */
-        } record;
+        } record; /**< Named struct and its declaration. */
         struct {
             TypeExpr* element; /**< Type of each array element. */
             uint64_t length;   /**< Number of elements in the fixed-size array. */
-        } array;
+        } array; /**< Fixed array dimensions for one level of nesting. */
     } defi;
 };
 

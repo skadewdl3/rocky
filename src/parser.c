@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Build a syntax tree from a token stream with operator precedence rules.
+ * @ingroup Parser
+ */
+
 #include <errno.h>
 #include <math.h>
 #include <rocky/arena.h>
@@ -19,6 +25,7 @@ static _Noreturn void parse_error(Parser* p, Token t, const char* message);
 
 /* ── Allocator ───────────────────────────────────────────── */
 
+/** Allocates a zeroed statement node and sets its kind and source token. */
 static Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok) {
     Stmt* s = arena_alloc(p->arena, sizeof(Stmt));
     memset(s, 0, sizeof(Stmt));
@@ -27,6 +34,7 @@ static Stmt* alloc_stmt(Parser* p, StmtKind kind, Token tok) {
     s->next = NULL;
     return s;
 }
+/** Allocates a parameter or field node with its declared name and type. */
 static Param* alloc_param(Parser* p, Token name, TypeExpr* type) {
     Param* param = arena_alloc(p->arena, sizeof(Param));
     memset(param, 0, sizeof(Param));
@@ -36,6 +44,7 @@ static Param* alloc_param(Parser* p, Token name, TypeExpr* type) {
     return param;
 }
 
+/** Allocates a zeroed type node with the given kind. */
 static TypeExpr* alloc_type_expr(Parser* p, TypeKind kind) {
     TypeExpr* t = arena_alloc(p->arena, sizeof(TypeExpr));
     memset(t, 0, sizeof(TypeExpr));
@@ -43,6 +52,7 @@ static TypeExpr* alloc_type_expr(Parser* p, TypeKind kind) {
     return t;
 }
 
+/** Allocates a zeroed expression node and limits the total node count. */
 static Expr* alloc_expr(Parser* p, ExprKind kind, Token tok) {
     // shortcut: cap tree depth through node count until later passes use explicit stacks.
     if (++p->expression_nodes > 256)
@@ -55,6 +65,7 @@ static Expr* alloc_expr(Parser* p, ExprKind kind, Token tok) {
 }
 
 
+/** Allocates a list node for one expression. */
 static ExprList* alloc_expr_list(Parser* p, Expr* expr) {
     ExprList* item = arena_alloc(
         p->arena,
@@ -70,10 +81,12 @@ static ExprList* alloc_expr_list(Parser* p, Expr* expr) {
 }
 
 
+/** Returns the token at the parser cursor without advancing it. */
 static Token peek(const Parser* p) {
     return p->tokens[p->pos];
 }
 
+/** Returns the current token and advances unless it is end of input. */
 static Token advance(Parser* p) {
     Token t = peek(p);
     if (t.type != TOKEN_EOF)
@@ -81,6 +94,7 @@ static Token advance(Parser* p) {
     return t;
 }
 
+/** Reports a parse error and transfers control to the active recovery point. */
 static _Noreturn void parse_error(Parser* p, Token t, const char* message) {
     fprintf(stderr, "parse error at line %d col %d: %s (got %s)\n", t.line, t.column, message,
             token_type_str(t.type));
@@ -88,6 +102,7 @@ static _Noreturn void parse_error(Parser* p, Token t, const char* message) {
     longjmp(p->on_error, 1);
 }
 
+/** Consumes one token of the required kind, or reports a parse error. */
 static Token expect(Parser* p, TokenKind kind) {
     Token t = advance(p);
     if (t.type != kind) {
@@ -98,6 +113,7 @@ static Token expect(Parser* p, TokenKind kind) {
     return t;
 }
 
+/** Increments parse depth and reports an error when syntax nests too deeply. */
 static void enter_rule(Parser* p) {
     // shortcut: limit recursive syntax to 128 levels, until parsing uses an explicit stack.
     if (++p->depth > 128)
@@ -112,6 +128,7 @@ typedef struct {
     int rbp; /**< Minimum binding power for the right operand. */
 } BP;
 
+/** Returns left and right binding powers, or zero for a non-infix token. */
 static BP infix_bp(TokenKind k) {
     switch (k) {
     case TOKEN_PIPEPIPE:
@@ -147,6 +164,7 @@ static BP infix_bp(TokenKind k) {
     }
 }
 
+/** Returns unary binding power, or -1 for a non-prefix token. */
 static int prefix_bp(TokenKind k) {
     switch (k) {
     case TOKEN_MINUS:
@@ -162,6 +180,7 @@ static int prefix_bp(TokenKind k) {
 
 /* ── Operator mapping ────────────────────────────────────── */
 
+/** Maps a supported prefix token to its unary AST operation. */
 static UnaryOp tok_to_unop(TokenKind k) {
     switch (k) {
     case TOKEN_MINUS:
@@ -179,6 +198,7 @@ static UnaryOp tok_to_unop(TokenKind k) {
     }
 }
 
+/** Maps a supported infix token to its binary AST operation. */
 static BinaryOp tok_to_binop(TokenKind k) {
     switch (k) {
     case TOKEN_PLUS:
@@ -232,6 +252,7 @@ void parser_init(Parser* p, const Token* tokens, Arena* arena) {
     p->failed = false;
 }
 
+/** Reads a decimal integer magnitude and reports overflow beyond uint64_t. */
 static uint64_t parse_integer(Parser* p, Token token) {
     uint64_t value = 0;
     for (size_t i = 0; i < token.length; i++) {
@@ -243,6 +264,7 @@ static uint64_t parse_integer(Parser* p, Token token) {
     return value;
 }
 
+/** Reads a floating-point literal and rejects invalid or out-of-range values. */
 static double parse_float(Parser* p, Token token) {
     char* end;
     errno = 0;
@@ -252,6 +274,7 @@ static double parse_float(Parser* p, Token token) {
     return value;
 }
 
+/** Parses comma-separated expressions and consumes the closing delimiter. */
 static ExprList* parse_expr_list(Parser* p, TokenKind close) {
     ExprList* head = NULL;
     ExprList** next = &head;
@@ -266,6 +289,7 @@ static ExprList* parse_expr_list(Parser* p, TokenKind close) {
     return head;
 }
 
+/** Parses named field values and consumes the closing brace. */
 static FieldInit* parse_field_values(Parser* p) {
     FieldInit* head = NULL;
     FieldInit** next = &head;
@@ -284,6 +308,7 @@ static FieldInit* parse_field_values(Parser* p) {
     return head;
 }
 
+/** Builds a literal, name, grouped expression, or unary expression from a consumed token. */
 static Expr* parse_prefix(Parser* p, Token tok) {
     Expr* lhs = NULL;
 
@@ -355,6 +380,7 @@ static Expr* parse_prefix(Parser* p, Token tok) {
     return lhs;
 }
 
+/** Parses an expression with Pratt binding powers and limits recursive syntax depth. */
 static Expr* parse_expr(Parser* p, int min_bp) {
     enter_rule(p);
     Expr* lhs = parse_prefix(p, advance(p));
@@ -418,6 +444,7 @@ static Expr* parse_expr(Parser* p, int min_bp) {
     return lhs;
 }
 
+/** Resets the expression node count and parses one complete value expression. */
 static Expr* parse_value(Parser* p) {
     p->expression_nodes = 0;
     return parse_expr(p, 0);
@@ -431,6 +458,7 @@ Expr* parse_expression(Parser* p) {
     return expr;
 }
 
+/** Parses a primitive, named struct, array, or pointer type. */
 static TypeExpr* parse_type_expr(Parser* p) {
     enter_rule(p);
     Token token = advance(p);
@@ -476,11 +504,13 @@ static TypeExpr* parse_type_expr(Parser* p) {
     return type;
 }
 
+/** Tests whether a token starts an assignment or increment operation. */
 static bool is_assignment(TokenKind kind) {
     return kind == TOKEN_EQUAL || kind == TOKEN_PLUS_EQUAL || kind == TOKEN_MINUS_EQUAL ||
            kind == TOKEN_PLUS_PLUS || kind == TOKEN_MINUS_MINUS;
 }
 
+/** Parses an assignment after its target. Increment and decrement use a value of one. */
 static Stmt* finish_assignment(Parser* p, Expr* target) {
     Token op = advance(p);
     if (!is_assignment(op.type))
@@ -500,6 +530,7 @@ static Stmt* finish_assignment(Parser* p, Expr* target) {
     return stmt;
 }
 
+/** Parses an empty, expression, or assignment statement and consumes its semicolon. */
 static Stmt* parse_expr_stmt(Parser* p) {
     Token token = peek(p);
     Stmt* stmt;
@@ -518,6 +549,7 @@ static Stmt* parse_expr_stmt(Parser* p) {
     return stmt;
 }
 
+/** Parses a braced statement list and wraps it in a block node. */
 static Stmt* parse_block(Parser* p) {
     Token t = expect(p, TOKEN_LBRACE);
     Stmt* head = NULL;
@@ -538,6 +570,7 @@ static Stmt* parse_block(Parser* p) {
     return s;
 }
 
+/** Parses named and typed parameters or fields between the given delimiters. */
 static Param* parse_params(Parser* p, TokenKind open, TokenKind close) {
     expect(p, open);
     Param* head = NULL;
@@ -572,6 +605,7 @@ static Param* parse_params(Parser* p, TokenKind open, TokenKind close) {
     return head;
 }
 
+/** Parses a while condition and its loop body. */
 static Stmt* parse_while(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
@@ -584,6 +618,7 @@ static Stmt* parse_while(Parser* p) {
     return s;
 }
 
+/** Parses initialization, condition, update, and body for a for loop. */
 static Stmt* parse_for(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
@@ -608,6 +643,7 @@ static Stmt* parse_for(Parser* p) {
     return s;
 }
 
+/** Parses a return statement with an optional value and a required semicolon. */
 static Stmt* parse_return(Parser* p) {
     Token t = advance(p);
     Expr* value = peek(p).type == TOKEN_SEMICOLON ? NULL : parse_value(p);
@@ -617,6 +653,7 @@ static Stmt* parse_return(Parser* p) {
     return s;
 }
 
+/** Parses a condition, its true branch, and an optional else branch. */
 static Stmt* parse_if(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_LPAREN);
@@ -636,6 +673,7 @@ static Stmt* parse_if(Parser* p) {
     return s;
 }
 
+/** Parses a continue statement and consumes its semicolon. */
 static Stmt* parse_continue(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_SEMICOLON);
@@ -643,6 +681,7 @@ static Stmt* parse_continue(Parser* p) {
     return s;
 }
 
+/** Parses a break statement and consumes its semicolon. */
 static Stmt* parse_break(Parser* p) {
     Token t = advance(p);
     expect(p, TOKEN_SEMICOLON);
@@ -650,6 +689,7 @@ static Stmt* parse_break(Parser* p) {
     return s;
 }
 
+/** Parses a variable name, optional type, and required initializer. */
 static Stmt* parse_variable_declaration(Parser* p) {
     TypeExpr* type = NULL;
     advance(p); // var
@@ -671,6 +711,7 @@ static Stmt* parse_variable_declaration(Parser* p) {
     return s;
 }
 
+/** Parses a function definition or an external function prototype. */
 static Stmt* parse_func(Parser* p) {
     Token t = advance(p);
     bool external = t.type == TOKEN_EXTERN;
@@ -698,6 +739,7 @@ static Stmt* parse_func(Parser* p) {
     return s;
 }
 
+/** Selects the statement parser from the current token. */
 static Stmt* parse_stmt_kind(Parser* p) {
     Token t = peek(p);
     TypeKind kind = builtin_type_from_token(t.type);
@@ -733,6 +775,7 @@ static Stmt* parse_stmt_kind(Parser* p) {
     }
 }
 
+/** Parses one statement while enforcing the syntax depth limit. */
 static Stmt* parse_stmt(Parser* p) {
     enter_rule(p);
     Stmt* stmt = parse_stmt_kind(p);
@@ -740,6 +783,7 @@ static Stmt* parse_stmt(Parser* p) {
     return stmt;
 }
 
+/** Parses a struct declaration with named fields and a required semicolon. */
 static Stmt* parse_struct(Parser* p) {
     Token token = advance(p);
     if (token.type == TOKEN_EXTERN)
@@ -754,6 +798,7 @@ static Stmt* parse_struct(Parser* p) {
     return stmt;
 }
 
+/** Parses a global variable, function, or struct declaration. */
 static Stmt* parse_top_level(Parser* p) {
     Token t = peek(p);
     if (t.type == TOKEN_STRUCT ||

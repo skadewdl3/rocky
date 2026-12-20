@@ -17,11 +17,11 @@
 
 /** @brief Bitmask controlling which token fields are printed. */
 typedef enum {
-    TOK_PRINT_FLAG_KIND = 1 << 0,
-    TOK_PRINT_FLAG_LEXEME = 1 << 1,
-    TOK_PRINT_FLAG_LINE = 1 << 2,
-    TOK_PRINT_FLAG_COL = 1 << 3,
-    TOK_PRINT_ALL = 0xF,
+    TOK_PRINT_FLAG_KIND = 1 << 0,   /**< Token category. */
+    TOK_PRINT_FLAG_LEXEME = 1 << 1, /**< Source text or lexer error message. */
+    TOK_PRINT_FLAG_LINE = 1 << 2,   /**< Source line number. */
+    TOK_PRINT_FLAG_COL = 1 << 3,    /**< Source column number. */
+    TOK_PRINT_ALL = 0xF,            /**< All four token fields. */
 } TokenPrintFlags;
 
 /** @brief Converts token kind to display string. */

@@ -1,10 +1,18 @@
+/**
+ * @file
+ * @brief Declarations and name lookup in nested scopes.
+ * @ingroup Parser
+ */
+
 #ifndef ROCKY_SYMTABLE_H
 #define ROCKY_SYMTABLE_H
 
 #include <rocky/adt/hashmap.h>
 #include <rocky/parser/nodes.h>
 
+/** A declaration in the symbol table. */
 typedef struct Symbol Symbol;
+/** Opaque scope that owns a set of declarations. */
 typedef struct SymbolScope SymbolScope;
 
 /** One name and its declaration while its scope is active. */

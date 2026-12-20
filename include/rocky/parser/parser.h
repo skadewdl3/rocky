@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Parser state and entry points for expressions and programs.
+ * @ingroup Parser
+ */
+
 #ifndef ROCKY_PARSER_PARSER_H
 #define ROCKY_PARSER_PARSER_H
 

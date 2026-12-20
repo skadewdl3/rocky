@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Infer expression types and insert implicit casts in the syntax tree.
+ * @ingroup Parser
+ */
+
 #include <math.h>
 #include <rocky/debug.h>
 #include <rocky/parser/type/typeinfer.h>
@@ -5,10 +11,12 @@
 
 static TypeExpr* infer_array(Sema* sema, Expr* expr, TypeExpr* expected);
 
+/** Tests whether an expression is an integer or floating-point literal. */
 static bool numeric_literal(const Expr* expr) {
     return expr->kind == EXPR_INT_LIT || expr->kind == EXPR_FLOAT_LIT;
 }
 
+/** Selects a numeric literal type using the preferred kind and checks its range. */
 static TypeExpr* infer_literal(Sema* sema, Expr* expr, TypeKind preferred) {
     if (expr->kind == EXPR_INT_LIT) {
         TypeKind kind = integer_bits(preferred) ? preferred : TYPE_I32;
@@ -38,6 +46,7 @@ static TypeExpr* infer_literal(Sema* sema, Expr* expr, TypeKind preferred) {
     return primitive_type(TYPE_F64);
 }
 
+/** Uses a preferred type for numeric literals and records the inferred type. */
 static TypeExpr* infer_expr_as(Sema* sema, Expr* expr, TypeKind preferred) {
     if (!numeric_literal(expr))
         return infer_expr(sema, expr);
@@ -58,6 +67,7 @@ void insert_conversion(Sema* sema, Expr** expr, TypeKind target) {
     *expr = cast;
 }
 
+/** Checks assignment compatibility and inserts a cast. Returns false on a type error. */
 static bool convert_value(Sema* sema, Expr** value, TypeExpr* target, const TypeExpr* source,
                           const char* message) {
     if (source->kind == TYPE_ERROR || target->kind == TYPE_ERROR)
@@ -94,6 +104,7 @@ void check_value(Sema* sema, Expr** value, TypeExpr* target, const char* message
     convert_value(sema, value, target, source, message);
 }
 
+/** Checks array elements and length against an optional expected type, or infers the array type. */
 static TypeExpr* infer_array(Sema* sema, Expr* expr, TypeExpr* expected) {
     uint64_t length = 0;
     ExprList* items = expr->as.elements;
@@ -154,6 +165,7 @@ static TypeExpr* infer_array(Sema* sema, Expr* expr, TypeExpr* expected) {
     return array;
 }
 
+/** Finds a named field in a struct declaration, or returns NULL. */
 static const Param* find_field(const Stmt* record, const Token* name) {
     for (const Param* field = record->defi.record_stmt.fields; field; field = field->next)
         if (same_name(&field->name, name))
@@ -161,6 +173,7 @@ static const Param* find_field(const Stmt* record, const Token* name) {
     return NULL;
 }
 
+/** Resolves a struct literal, checks its field values, and creates its type description. */
 static TypeExpr* infer_record(Sema* sema, Expr* expr) {
     Token* name = &expr->token;
     Stmt* record = find_record(sema, name);
@@ -197,6 +210,7 @@ static TypeExpr* infer_record(Sema* sema, Expr* expr) {
     return type;
 }
 
+/** Resolves a struct field and preserves the base expression storage status. */
 static TypeExpr* infer_field(Sema* sema, Expr* expr) {
     Expr* base = expr->as.field.base;
     TypeExpr* type = infer_expr(sema, base);
@@ -217,6 +231,7 @@ static TypeExpr* infer_field(Sema* sema, Expr* expr) {
     return field->type;
 }
 
+/** Checks an array index and constant bounds, then returns the element type. */
 static TypeExpr* infer_index(Sema* sema, Expr* expr) {
     Expr* base = expr->as.subscript.base;
     Expr* index = expr->as.subscript.index;
@@ -248,6 +263,7 @@ static TypeExpr* infer_index(Sema* sema, Expr* expr) {
     return type->defi.array.element;
 }
 
+/** Resolves a function call, checks its arguments, and returns the declared result type. */
 static TypeExpr* infer_call(Sema* sema, Expr* expr) {
     Expr* callee = expr->as.call.callee;
     if (callee->kind != EXPR_IDENT) {
@@ -286,6 +302,7 @@ static TypeExpr* infer_call(Sema* sema, Expr* expr) {
     return symbol->type;
 }
 
+/** Checks binary operands, inserts allowed numeric conversions, and returns the result type. */
 static TypeExpr* infer_binary(Sema* sema, Expr* expr) {
     Expr* lhs = expr->as.binary.lhs;
     Expr* rhs = expr->as.binary.rhs;
@@ -361,6 +378,7 @@ static TypeExpr* infer_binary(Sema* sema, Expr* expr) {
     return result;
 }
 
+/** Selects type rules by expression kind and records resolved names and storage status. */
 static TypeExpr* infer_type(Sema* sema, Expr* expr) {
     Token* token = &expr->token;
     switch (expr->kind) {

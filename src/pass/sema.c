@@ -1,3 +1,9 @@
+/**
+ * @file
+ * @brief Check the program and print the requested syntax tree or symbol table.
+ * @ingroup Core
+ */
+
 #include <rocky/pass/sema.h>
 
 #include <rocky/debug.h>
