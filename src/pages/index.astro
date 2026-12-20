@@ -6,10 +6,10 @@ const examples = [
     {
         id: "source",
         label: "Rocky",
-        filename: "add.rocky",
+        filename: "Rocky source",
         tokens: [
             { text: "fn", accent: true },
-            { text: " main() {\n    " },
+            { text: " main(): i32 {\n    " },
             { text: "return", accent: true },
             { text: " 2 + 3;\n}" },
         ],
@@ -17,7 +17,7 @@ const examples = [
     {
         id: "ir",
         label: "LLVM IR",
-        filename: "IR excerpt",
+        filename: "Illustrative LLVM IR",
         tokens: [
             { text: "define", accent: true },
             { text: " i32 @main() {\n  %sum = " },
@@ -29,7 +29,7 @@ const examples = [
     },
 ];
 const exampleUrl =
-    "https://github.com/skadewdl3/rocky/blob/main/tests/lit/ir/add.rocky";
+    "https://github.com/skadewdl3/rocky/blob/main/tests/lit/ast/ast_binary.rocky";
 ---
 
 <Default title="Rocky — An open-source JIT compiler">
@@ -54,9 +54,8 @@ const exampleUrl =
                     <span class="block">to native code.</span>
                 </h1>
                 <p class="mt-6 max-w-[44ch] font-sans text-base leading-relaxed text-docs-muted sm:text-lg">
-                    Rocky is a compiler for a small language. Follow the
-                    pipeline from its C frontend to LLVM IR and see how ORCJIT
-                    runs the program at runtime.
+                    Rocky is a compiler project for a small language. Explore
+                    its C frontend and LLVM ORCJIT engine.
                 </p>
 
                 <div class="mt-8 flex flex-wrap items-center gap-3 font-sans text-sm font-semibold">
@@ -133,12 +132,12 @@ const exampleUrl =
                     ))}
                 </div>
                 <figcaption class="mt-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2 font-sans text-sm text-docs-muted">
-                    <span>Adding two integers, from source to IR.</span>
+                    <span>The current CLI checks the source through semantic analysis. The LLVM IR is illustrative.</span>
                     <a
                         href={exampleUrl}
                         class="inline-flex items-center gap-1 rounded-sm font-semibold text-docs-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
                     >
-                        View test fixture
+                        View arithmetic test
                         <ArrowUpRight size={14} aria-hidden="true" />
                     </a>
                 </figcaption>
