@@ -68,7 +68,11 @@ export function renderDocsArticle(markdown: string) {
             return "<h" + level + ' id="' + id + '">' + content + "</h" + level + ">";
         },
     );
-    return { html: articleHtml, headings };
+    const sourceLinks = articleHtml.replace(
+        /(<p>Defined in <a href="https:\/\/github\.com\/skadewdl3\/rocky\/blob\/[^"<>]+")>/g,
+        '$1 target="_blank" rel="noopener noreferrer">',
+    );
+    return { html: sourceLinks, headings };
 }
 
 export function renderDocsMarkdown(markdown: string): string {

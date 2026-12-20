@@ -137,9 +137,56 @@ function cleanTables(root: Root) {
     });
 }
 
-export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>, sourceBase?: string): Map<string, string> {
+// Doxygen flattens members of tagless C types in XML. Recover their actual
+// declaration from the source location that Doxygen supplies.
+function sourceDeclaration(source: string, line: number, member: string): string | undefined {
+    const lines = source.split("\n");
+    const endLine = lines[line - 1];
+    if (!endLine || !new RegExp("}\\s*" + member + "\\s*;").test(endLine)) return;
+    const end = lines.slice(0, line - 1).reduce((n, text) => n + text.length + 1, 0) + endLine.indexOf("}");
+    const tokens = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]/g;
+    const stack: number[] = [];
+    for (const match of source.matchAll(tokens)) {
+        if (match.index > end) break;
+        if (match[0] === "{") stack.push(match.index);
+        if (match[0] === "}") {
+            const open = stack.pop();
+            if (match.index === end && open !== undefined) {
+                const prefix = source.slice(0, open);
+                const keyword = /\b(?:struct|union)\s*$/.exec(prefix);
+                if (!keyword) return;
+                return source.slice(keyword.index, source.indexOf(";", end) + 1);
+            }
+        }
+    }
+}
+
+// Moxygen emits literal pipes in inline code inside GFM tables. Escape them
+// before parsing, otherwise the parser treats the operator as a column break.
+function fixGeneratedTables(source: string): string {
+    let fence: string | undefined;
+    return source.split("\n").map((line) => {
+        const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+        if (marker) {
+            if (!fence) fence = marker;
+            else if (marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
+            return line;
+        }
+        if (fence || !/^\s*\|/.test(line)) return line;
+        return line.replace(/(`+)([^`]*?)\1/g, (code) => code.replace(/(?<!\\)\|/g, "\\|"));
+    }).join("\n");
+}
+
+export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>, sourceBase?: string, readSource?: (path: string) => string | undefined): Map<string, string> {
     const docs = new Map(Array.from(files, ([name, source]) => {
-        const ast = markdown.parse(source);
+        const ast = markdown.parse(fixGeneratedTables(source));
+        for (const node of ast.children) {
+            if (node.type !== "heading" || node.depth !== 2 || node.children.length !== 1) continue;
+            const text = node.children[0];
+            if (text.type !== "text") continue;
+            if (text.value === "Classes") text.value = "Data Structures";
+            else if (text.value === "Class Definitions") text.value = "Data Structure Definitions";
+        }
         return ["/docs/" + encodeURIComponent(name), { name, ast, aliases: removeRepeatedSymbols(ast) }];
     }));
 
@@ -167,6 +214,29 @@ export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>, sourc
             node.url = route + target.search + (alias ? "#" + alias : target.hash);
         });
 
+        // Replace synthetic type identifiers in tables with C syntax. The
+        // linked member section below contains the full source declaration.
+        visit(ast, (node) => {
+            if (node.type === "inlineCode") {
+                node.value = node.value.replace(/\b(struct|union)\s+[A-Za-z_][\w]*(?:::@\d+)+/g, "$1 { … }");
+            }
+        });
+        for (let i = 0; i < ast.children.length; i++) {
+            const node = ast.children[i];
+            if (node.type !== "code") continue;
+            const match = /^(?:struct|union)\s+[A-Za-z_]\w*(?:::@\d+)+\s+([A-Za-z_]\w*)$/.exec(node.value.trim());
+            if (!match) continue;
+            const locationNode = ast.children.slice(i + 1).find((item) => item.type === "thematicBreak" || sourceLocation(item));
+            const location = locationNode && sourceLocation(locationNode);
+            const source = location && readSource?.(location[1]);
+            const declaration = source && sourceDeclaration(source, Number(location![2]), match[1]);
+            if (declaration) {
+                node.value = declaration;
+                node.lang = "c";
+            } else if (readSource) {
+                throw new Error(`Cannot recover declaration for ${match[1]} in ${name}`);
+            }
+        }
         cleanTables(ast);
         if (sourceBase) {
             visit(ast, (node) => {
