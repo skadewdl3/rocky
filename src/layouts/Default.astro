@@ -3,6 +3,7 @@ import "../styles/global.css";
 export const prerender = false;
 const name = Astro.url.pathname;
 const name1 = name.split("/").filter(Boolean)[0];
+const { title = "Rocky" } = Astro.props;
 ---
 
 <!doctype html>
@@ -10,7 +11,7 @@ const name1 = name.split("/").filter(Boolean)[0];
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Slides — OSS Systems Community</title>
+        <title>{title} — OSS Systems Community</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link
@@ -79,14 +80,14 @@ const name1 = name.split("/").filter(Boolean)[0];
                         <!-- Desktop nav (hidden on mobile) -->
                         <nav class="hidden sm:flex items-stretch text-xs font-bold tracking-[0.15em] uppercase">
                             <a
-                                href="/slides"
+                                href="/sessions-and-resources"
                                 class:list={[
                                     "px-8 grid place-items-center no-underline border-l-4 border-black transition-colors duration-[120ms]",
-                                    name1 === "slides"
+                                    name1 === "sessions-and-resources"
                                         ? "bg-black text-[#f0e000]"
                                         : "text-black hover:bg-[#f0e000]",
                                 ]}
-                            >Slides</a>
+                            >Sessions &amp; Resources</a>
                             <a
                                 href="/docs"
                                 class:list={[
@@ -114,12 +115,12 @@ const name1 = name.split("/").filter(Boolean)[0];
                     <!-- Mobile nav drawer -->
                     <nav id="mobile-nav" class="mobile-nav flex-col border-t-4 border-black">
                         <a
-                            href="/slides"
+                            href="/sessions-and-resources"
                             class:list={[
                                 "px-6 py-[0.9rem] text-[0.75rem] font-bold tracking-[0.2em] uppercase no-underline border-b-2 border-black",
-                                name1 === "slides" ? "bg-black text-[#f0e000]" : "text-black",
+                                name1 === "sessions-and-resources" ? "bg-black text-[#f0e000]" : "text-black",
                             ]}
-                        >Slides</a>
+                        >Sessions &amp; Resources</a>
                         <a
                             href="/docs"
                             class:list={[
