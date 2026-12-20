@@ -1,5 +1,10 @@
 #set text(lang: "en")
 
+#metadata((
+  title: "Rocky Language Grammar",
+  description: "The formal grammar for Rocky source code.",
+))<docs-config>
+
 = Rocky Language Grammar
 
 This grammar describes the syntax accepted by the current lexer and parser.
@@ -56,8 +61,9 @@ assignment       = expression ( "=" | "+=" | "-=" ) expression
 
 expression       = logical-or ;
 logical-or       = logical-and { "||" logical-and } ;
-logical-and      = comparison { "&&" comparison } ;
-comparison       = bit-or { ( "==" | "!=" | "<" | ">" | "<=" | ">=" ) bit-or } ;
+logical-and      = equality { "&&" equality } ;
+equality         = ordering { ( "==" | "!=" ) ordering } ;
+ordering         = bit-or { ( "<" | ">" | "<=" | ">=" ) bit-or } ;
 bit-or           = bit-xor { "|" bit-xor } ;
 bit-xor          = bit-and { "^" bit-and } ;
 bit-and          = shift { "&" shift } ;
@@ -103,6 +109,9 @@ string cannot contain a raw line break. The lexer accepts only the escapes
 listed above and keeps their source spelling in the string token. A later
 lowering step must convert those escapes to string bytes.
 
-The parser requires all three parts of a `for` loop. The grammar uses a `+`
-after `digit` to mean one or more digits. Arrays do not decay to pointers.
-Indexing requires an array and a `usize` index. Pointer arithmetic is invalid.
+The parser requires all three parts of a `for` loop. In a chain of nested
+`if` statements, the parser pairs each `else` with the nearest unmatched `if`.
+
+The grammar uses a `+` after `digit` to mean one or more digits. An array
+length must be positive. Arrays do not decay to pointers. Indexing requires
+an array and a `usize` index. Pointer arithmetic is invalid.
