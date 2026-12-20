@@ -3,7 +3,6 @@ on: [push]
 
 jobs:
   build_slides:
-    if: ${{ secrets.CLOUDFLARE_WEBHOOK_URL != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,6 +17,12 @@ jobs:
       - name: Generate slides
         run: pixi run generate
 
-      - name: Push CF webhook
-        run: curl -d "" ${secrets.CLOUDFLARE_WEBHOOK_URL}
-        
+      - name: Trigger the Cloudflare website build
+        if: github.ref == 'refs/heads/slides'
+        env:
+          CLOUDFLARE_WEBHOOK_URL: ${{ secrets.CLOUDFLARE_WEBHOOK_URL }}
+        run: |
+          if [[ -n "$CLOUDFLARE_WEBHOOK_URL" ]]; then
+            curl --fail --silent --show-error --output /dev/null \
+              --request POST "$CLOUDFLARE_WEBHOOK_URL"
+          fi
