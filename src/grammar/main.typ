@@ -1,682 +1,389 @@
-#import "@preview/ilm:2.0.0": *
-#import "@preview/codly:1.3.0": *
-#import "@preview/codly-languages:0.1.1": *
 #import "ebnf.typ": *
 
 #set text(lang: "en")
-
-#show: ilm.with(
-  title: [Language Grammar],
-  author: "OSS Community",
-  footer: "page-number-center",
-  chapter-pagebreak: false,
-  figure-index: (enabled: false),
-  table-index: (enabled: false),
-  listing-index: (enabled: false),
-)
-
-#show: codly-init.with()
-
-#codly(
-  languages: codly-languages,
-  display-name: false,
-)
+#show: ebnf-headings
 
 #metadata((
   title: "Rocky Language Grammar",
-  description: "A formal grammar in EBNF which defines the syntax that the Rocky JIT Compiler accepts.",
+  description: "The formal grammar for Rocky source code.",
 ))<docs-config>
 
-#heading(level: 1, numbering: none)[How to Navigate This Document]
-- When reading the grammar, if you want to see more details about a specific rule, click on the symbol (to the left-hand side of the arrow). This will lead you to the relevant section of the document.
-- To come back to the grammar rule, which the section details - click on the section heading.
-- If you'd like to see the definition of a symbol, which has been referenced on the right-hand side of the arrow, clicking on it will lead you to the part of the grammar where it's defined.
+= Rocky Language Grammar
 
-
-= Grammar
+== Grammar
 
 #ebnf(
-  rule(<prog>, [Program], rep(alt(<decl>, <statement>))),
+  rule(<program>, [program], rep(<declaration>)),
+  rule(<declaration>, [declaration], alt(
+    <variable-declaration>, <function-declaration>, <extern-function-declaration>,
+    <struct-declaration>, <extern-struct-declaration>,
+  )),
+  rule(<variable-declaration>, [variable-declaration], seq(<variable-declaration-init>, ";")),
+  rule(<variable-declaration-init>, [variable-declaration-init], seq(
+    "var", <identifier>, opt(seq(":", <type>)), "=", <expression>,
+  )),
+  rule(<function-declaration>, [function-declaration], seq(
+    "fn", <identifier>, "(", opt(<parameters>), ")", opt(seq(":", <type>)), <block>,
+  )),
+  rule(<extern-function-declaration>, [extern-function-declaration], seq(
+    "extern", "fn", <identifier>, "(", opt(<parameters>), ")", opt(seq(":", <type>)), ";",
+  )),
+  rule(<parameters>, [parameters], seq(<parameter>, rep(seq(",", <parameter>)), opt(","))),
+  rule(<parameter>, [parameter], seq(<identifier>, ":", <type>)),
+  rule(<struct-declaration>, [struct-declaration], seq("struct", <identifier>, "{", opt(<fields>), "}", ";")),
+  rule(<extern-struct-declaration>, [extern-struct-declaration], seq("extern", <struct-declaration>)),
+  rule(<fields>, [fields], seq(<field>, rep(seq(",", <field>)), opt(","))),
+  rule(<field>, [field], seq(<identifier>, ":", <type>)),
 
-  rule(<statement>, [Statement], alt(
+  rule(<type>, [type], seq(<base-type>, rep("*"))),
+  rule(<base-type>, [base-type], alt(<primitive-type>, <identifier>, <array-type>)),
+  rule(<primitive-type>, [primitive-type], alt(<integer-type>, <float-type>, "bool", "string")),
+  rule(<array-type>, [array-type], seq("[", <type>, ";", <integer>, "]", cmt([The length must be positive.]))),
+  rule(<integer-type>, [integer-type], alt("i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize")),
+  rule(<float-type>, [float-type], alt("f32", "f64")),
+
+  rule(<block>, [block], seq("{", rep(<statement>), "}")),
+  rule(<statement>, [statement], alt(
     <block>,
     ";",
-    (<expr>, ";"),
-    (<identifier>, "=", <expr>, ";"),
-    ("if", "(", <expr>, ")", <statement>, opt(("else", <statement>))),
-    ("while", "(", <expr>, ")", <statement>),
-    ("for", "(", opt(alt(<var-decl-init>, <expr>)), ";", opt(<expr>), ";", opt(<expr>), ")", <statement>),
-    ("return", opt(<expr>), ";"),
-    ("break", ";"),
-    ("continue", ";"),
+    <variable-declaration>,
+    seq(<assignment>, ";"),
+    seq(<expression>, ";"),
+    seq("if", "(", <expression>, ")", <statement>, opt(seq("else", <statement>))),
+    seq("while", "(", <expression>, ")", <statement>),
+    seq("for", "(", <for-initializer>, ";", <expression>, ";", <assignment>, ")", <statement>),
+    seq("return", opt(<expression>), ";"),
+    seq("break", ";"),
+    seq("continue", ";"),
+  )),
+  rule(<for-initializer>, [for-initializer], alt(<variable-declaration-init>, <assignment>)),
+  rule(<assignment>, [assignment], alt(
+    seq(<expression>, grp(alt("=", "+=", "-=")), <expression>),
+    seq(<expression>, grp(alt("++", "--"))),
   )),
 
-  rule(<block>, [Block], ("{", rep(<statement>), "}")),
+  rule(<expression>, [expression], <logical-or>),
+  rule(<logical-or>, [logical-or], seq(<logical-and>, rep(seq("||", <logical-and>)))),
+  rule(<logical-and>, [logical-and], seq(<equality>, rep(seq("&&", <equality>)))),
+  rule(<equality>, [equality], seq(<ordering>, rep(seq(grp(alt("==", "!=")), <ordering>)))),
+  rule(<ordering>, [ordering], seq(<bit-or>, rep(seq(grp(alt("<", ">", "<=", ">=")), <bit-or>)))),
+  rule(<bit-or>, [bit-or], seq(<bit-xor>, rep(seq("|", <bit-xor>)))),
+  rule(<bit-xor>, [bit-xor], seq(<bit-and>, rep(seq("^", <bit-and>)))),
+  rule(<bit-and>, [bit-and], seq(<shift>, rep(seq("&", <shift>)))),
+  rule(<shift>, [shift], seq(<additive>, rep(seq(grp(alt("<<", ">>")), <additive>)))),
+  rule(<additive>, [additive], seq(<multiplicative>, rep(seq(grp(alt("+", "-")), <multiplicative>)))),
+  rule(<multiplicative>, [multiplicative], seq(<unary>, rep(seq(grp(alt("*", "/", "%")), <unary>)))),
+  rule(<unary>, [unary], alt(seq(grp(alt("-", "~", "!", "&", "*")), <unary>), <postfix>)),
+  rule(<postfix>, [postfix], seq(<primary>, rep(alt(<call>, <field-access>, <indexing>, <cast>)))),
+  rule(<call>, [call], seq("(", opt(<arguments>), ")")),
+  rule(<arguments>, [arguments], seq(<expression>, rep(seq(",", <expression>)), opt(","))),
+  rule(<field-access>, [field-access], seq(".", <identifier>)),
+  rule(<indexing>, [indexing], seq("[", <expression>, "]")),
+  rule(<cast>, [cast], seq("as", <cast-type>)),
+  rule(<cast-type>, [cast-type], alt(<integer-type>, <float-type>, "bool")),
+  rule(<primary>, [primary], alt(
+    <integer>, <float>, <boolean>, <string-literal>, <identifier>,
+    <array-literal>, <struct-literal>, seq("(", <expression>, ")"),
+  )),
+  rule(<array-literal>, [array-literal], seq("[", opt(<arguments>), "]")),
+  rule(<struct-literal>, [struct-literal], seq(<identifier>, "{", opt(<field-initializers>), "}")),
+  rule(<field-initializers>, [field-initializers], seq(
+    <field-initializer>, rep(seq(",", <field-initializer>)), opt(","),
+  )),
+  rule(<field-initializer>, [field-initializer], seq(<identifier>, ":", <expression>)),
 
-  rule(<decl>, [Declaration], alt(
-    <var-decl>,
-    <func-decl>,
-    <extern-decl>,
+  rule(<boolean>, [boolean], alt("true", "false")),
+  rule(<integer>, [integer], plus(<digit>)),
+  rule(<float>, [float], alt(
+    seq(plus(<digit>), ".", rep(<digit>), opt(<exponent>)),
+    seq(plus(<digit>), <exponent>),
   )),
-  rule(<var-decl>, [VarDecl], (<type>, <identifier>, opt(("=", <expr>)), ";")),
-  rule(<var-decl-init>, [VarDeclInit], (<type>, <identifier>, opt(("=", <expr>)))),
-  rule(<func-decl>, [FuncDecl], ("fn", <identifier>, "(", opt(<parameters>), ")", opt((":", <type>)), <block>)),
-  rule(<extern-decl>, [ExternDecl], ("#include", "<", <include-path>, ">")),
-  rule(<parameters>, [Parameters], (<parameter>, rep((",", <parameter>)))),
-  rule(<parameter>, [Parameter], (<identifier>, opt((":", <type>)))),
-  rule(<include-path>, [IncludePath], plus(<path-char>)),
-  rule(<path-char>, [PathChar], alt(<letter>, <digit>, ".", "_", "/")),
-
-  // Expression tower — lowest to highest precedence
-  rule(<expr>, [Expr], <logical-or>),
-  rule(<logical-or>, [LogicalOr], (<logical-and>, rep(("||", <logical-and>)))),
-  rule(<logical-and>, [LogicalAnd], (<comparison>, rep(("&&", <comparison>)))),
-  rule(<comparison>, [Comparison], (<bit-or>, opt((alt("==", "!=", "<", ">", "<=", ">="), <bit-or>)))),
-  rule(<bit-or>, [BitOr], (<bit-xor>, rep(("|", <bit-xor>)))),
-  rule(<bit-xor>, [BitXor], (<bit-and>, rep(("^", <bit-and>)))),
-  rule(<bit-and>, [BitAnd], (<additive>, rep(("&", <additive>)))),
-  rule(<additive>, [Additive], (<multiplicative>, rep((alt("+", "-"), <multiplicative>)))),
-  rule(<multiplicative>, [Multiplicative], (<cast>, rep((alt("*", "/", "%"), <cast>)))),
-  rule(<cast>, [Cast], alt(
-    ("(", <type>, ")", <cast>),
-    <unary>,
+  rule(<exponent>, [exponent], seq(grp(alt("e", "E")), opt(alt("+", "-")), plus(<digit>))),
+  rule(<string-literal>, [string-literal], seq(lit("\""), rep(alt(<string-character>, <escape>)), lit("\""))),
+  rule(<string-character>, [string-character], exc(
+    spec([any character]), grp(alt("\"", "\\", spec([line feed]), spec([carriage return]))),
   )),
-  rule(<unary>, [Unary], (rep(alt("+", "-", "~", "!")), <postfix>)),
-  rule(<postfix>, [Postfix], (<primary>, opt(("(", opt(<arguments>), ")")))),
-  rule(<arguments>, [Arguments], (<expr>, rep((",", <expr>)))),
-  rule(<primary>, [Primary], alt(
-    <literal>,
-    <identifier>,
-    ("(", <expr>, ")"),
-  )),
-  rule(<literal>, [Literal], alt(<integer>, <float>)),
-  rule(<integer>, [Integer], plus(<digit>)),
-  rule(<float>, [Float], alt(
-    (plus(<digit>), ".", <digit>, rep(<digit>)),
-    (plus(<digit>), "."),
-  )),
-  rule(<identifier>, [Identifier], (alt(<letter>, "_"), rep(alt(<letter>, <digit>, "_")))),
-  rule(<type>, [Type], <identifier>),
-  rule(<digit>, [Digit], [ASCII 48..57]),
-  rule(<letter>, [Letter], [ASCII 65..90 | ASCII 97..122]),
+  rule(<escape>, [escape], seq(lit("\\"), grp(alt("\\", "\"", "n", "r", "t", "0")))),
+  rule(<identifier>, [identifier], seq(grp(alt(<letter>, "_")), rep(alt(<letter>, <digit>, "_")))),
+  rule(<digit>, [digit], alt("0", "1", "2", "3", "4", "5", "6", "7", "8", "9")),
+  rule(<letter>, [letter], spec([ASCII A to Z or a to z])),
 )
 
-= Grammar Tree
+== Examples
 
-```txt
-prog
-├─ decl
-│  ├─ var-decl
-│  │  └─ type identifier [= expr] ;
-│  ├─ func-decl
-│  │  └─ fn identifier ( [parameters] ) [ : type ] block
-│  └─ extern-decl
-│     └─ #include < include-path >
-└─ statement
-  ├─ block
-  │  └─ { statement* }
-  ├─ ;
-  ├─ expr ;
-  ├─ identifier = expr ;
-  ├─ if ( expr ) statement [ else statement ]
-  ├─ while ( expr ) statement
-  ├─ for ( [var-decl-init | expr] ; [expr] ; [expr] ) statement
-  ├─ return [expr] ;
-  ├─ break ;
-  └─ continue ;
+Select a rule name on the left in the grammar to open its example. Select the example heading to return to the rule.
 
-expr
-└─ logical-or
-  ├─ logical-and
-  │  ├─ comparison
-  │  │  ├─ bit-or
-  │  │  │  ├─ bit-xor
-  │  │  │  │  ├─ bit-and
-  │  │  │  │  │  ├─ additive
-  │  │  │  │  │  │  ├─ multiplicative
-  │  │  │  │  │  │  │  ├─ cast
-  │  │  │  │  │  │  │  │  ├─ unary
-  │  │  │  │  │  │  │  │  │  └─ postfix
-  │  │  │  │  │  │  │  │  │     └─ primary [ ( arguments ) ]
-  │  │  │  │  │  │  │  │  └─ ( type ) cast
-  │  │  │  │  │  │  │  └─ * / %
-  │  │  │  │  │  │  └─ + -
-  │  │  │  │  │  └─ &
-  │  │  │  │  └─ ^
-  │  │  │  └─ |
-  │  │  └─ == != < > <= >=
-  │  └─ &&
-  └─ ||
+=== program <program>
 
-primary
-├─ literal
-│  ├─ integer
-│  ├─ float
-│  └─ String
-├─ identifier
-└─ ( expr )
-```
-
-= Precedence of grammar
-
-Lowest → Highest:
-
-+ `||`
-+ `&&`
-+ `== != < > <= >=`
-+ `|`
-+ `^`
-+ `&`
-+ `+ -`
-+ `* / %`
-+ cast
-+ unary `+ - ~ !`
-+ postfix (calls)
-
-= Overview
-
-This reference organizes the core syntax rules and token definitions.
-
-== Expressions
-
-- literals (integer, float), variables
-- unary operators `+ - ~ !`
-- binary arithmetic `+ - * / %`
-- bitwise `& | ^ ~`
-- comparison `== != < > <= >=`
-- logical `&& ||`
-- parentheses, function calls, casts
-
-== Statements
-
-- expression statements
-- assignments
-- if/else
-- while/for
-- return/break/continue
-- empty + blocks
-
-== Declarations
-
-- variable declarations
-- function declarations (`fn`)
-- include directives `#include <path>`
-
-== Program
-
-The complete source file or input recognized by this grammar.
-
-```rust
-#include <stdio.h>
-
-int counter = 0;
+```rocky
+var limit: i32 = 4;
+extern fn report(value: i32);
 
 fn main() {
-  counter = counter + 1;
+    report(limit);
 }
 ```
 
-== Statement
+=== declaration <declaration>
 
-A single executable construct. One of:
-
-- a block `<block>`
-- an empty statement `;`
-- an expression statement `<expr> ;`
-- an assignment `<identifier> = <expr> ;`
-- a conditional `if ( <expr> ) <statement> [else <statement>]`
-- a loop `while ( <expr> ) <statement>`
-- a loop `for ( [<var-decl-init> | <expr>] ; [<expr>] ; [<expr>] ) <statement>`
-- a return `return [<expr>] ;`
-- a jump `break ;` or `continue ;`
-
-```rust
-x + 1;
-(x * 2) + 3;
+```rocky
+var limit: i32 = 4;
+fn reset() {}
+extern fn report(value: i32);
+struct Point { x: i32, y: i32 };
+extern struct Color { r: u8, g: u8, b: u8, a: u8 };
 ```
 
-```rust
-x = 10;
-y = x + 5;
+=== variable-declaration <variable-declaration>
+
+```rocky
+var limit: i32 = 4;
+var ready = true;
 ```
 
-```rust
-if (x > 0) x = x - 1;
-if (x == 0) {
-  x = 1;
-} else {
-  x = 0;
-}
+=== variable-declaration-init <variable-declaration-init>
+
+#raw("var i: i32 = 0") · #raw("var ready = true")
+
+=== function-declaration <function-declaration>
+
+```rocky
+fn sum(a: i32, b: i32): i32 { return a + b; }
+fn reset() {}
 ```
 
-```rust
-while (x < 10) {
-  x = x + 1;
-}
+=== extern-function-declaration <extern-function-declaration>
 
-for (int i = 0; i < 3; i = i + 1) {
-  x = x + i;
-}
+```rocky
+extern fn read_value(): i32;
+extern fn report(value: i32);
 ```
 
-```rust
-fn sum_to(limit: int): int {
-  int total = 0;
-  int i = 0;
+=== parameters <parameters>
 
-  while (i < limit) {
-    if (i == 5) {
-      i = i + 1;
-      continue;
+#raw("a: i32, b: i32") · #raw("a: i32, b: i32,")
+
+=== parameter <parameter>
+
+#raw("value: i32") · #raw("index: usize")
+
+=== struct-declaration <struct-declaration>
+
+#raw("struct Point { x: i32, y: i32, };")
+
+=== extern-struct-declaration <extern-struct-declaration>
+
+#raw("extern struct Color { r: u8, g: u8, b: u8, a: u8 };")
+
+=== fields <fields>
+
+#raw("x: i32, y: i32") · #raw("x: i32, y: i32,")
+
+=== field <field>
+
+#raw("x: i32") · #raw("samples: [i32; 2]")
+
+=== type <type>
+
+#raw("i32") · #raw("Point*") · #raw("i32**") · #raw("[i32; 2]*") · #raw("[i32*; 2]")
+
+=== base-type <base-type>
+
+#raw("i32") · #raw("Point") · #raw("[Point; 2]")
+
+=== primitive-type <primitive-type>
+
+#raw("i32") · #raw("f64") · #raw("bool") · #raw("string")
+
+=== array-type <array-type>
+
+#raw("[i32; 2]") · #raw("[[i32; 2]; 3]")
+
+=== integer-type <integer-type>
+
+#raw("i32") · #raw("u8") · #raw("usize")
+
+=== float-type <float-type>
+
+#raw("f32") · #raw("f64")
+
+=== block <block>
+
+#raw("{}") · #raw("{ var n = 1; n++; }")
+
+=== statement <statement>
+
+```rocky
+fn count(limit: i32): i32 {
+    ;
+    { 1 + 2; }
+    var total = 0;
+    var i = 0;
+    while (i < limit) {
+        i++;
+        if (i == 2) continue;
+        if (i == 4) break;
+        else total += i;
     }
-
-    if (i == 9) {
-      break;
-    }
-
-    total = total + i;
-    i = i + 1;
-  }
-
-  return total;
-}
-```
-
-== Block
-
-A braced sequence of zero or more statements.
-
-```rust
-{
-  x = x + 1;
-  y = y * 2;
-}
-```
-
-== Declaration
-
-A top-level declaration: variable, function, or include directive.
-
-```rust
-int count = 0;
-fn inc(value: int): int {
-  return value + 1;
-}
-#include <stdio.h>
-```
-
-== Parameters
-
-An optional comma-separated list of one or more `<parameter>` items.
-
-```rust
-fn clamp(value: int, min: int, max: int): int {
-  return value;
-}
-```
-
-== Parameter
-
-A parameter name with an optional type annotation: `<identifier> [: <type>]`.
-
-```rust
-value: int
-ready
-```
-
-== Include Path
-
-One or more `<path-char>` characters.
-
-```rust
-stdio.h
-math/vector_v2
-```
-
-== Path Character
-
-One character from:
-
-- `<letter>` (ASCII 65..90 or 97..122)
-- `<digit>` (ASCII 48..57)
-- `.` (ASCII 46)
-- `_` (ASCII 95)
-- `/` (ASCII 47)
-
-== Variable Declaration
-
-Defines a variable starting with a type, followed by the name and an optional initializer.
-
-```rust
-int x;
-int y = 42;
-float ratio = 3.14;
-```
-
-== Variable Declaration (for-loop init)
-
-The same as `<var-decl>`, but without the trailing semicolon. Used in the initializer position of a `for (...)` statement.
-
-```rust
-for (int i = 0; i < 10; i = i + 1) {
-  total = total + i;
-}
-```
-
-== Function Declaration
-
-Defines a function with a body block.
-
-```rust
-fn add(a: int, b: int): int {
-  return a + b;
+    for (i = 0; i < limit; i += 1) total += i;
+    return total;
 }
 
-fn main() {
-  int result = add(1, 2);
-}
+fn stop() { return; }
 ```
 
-== Import
+In nested conditional statements, #raw("else") belongs to the nearest unmatched #raw("if").
 
-Loads a module via `import "filename": struct1, function1`.
+=== for-initializer <for-initializer>
 
-```rust
-import "string" : String, concat
-import "string" : *
-```
+#raw("var i: i32 = 0") · #raw("i = 0")
 
-== Extern
+=== assignment <assignment>
 
-Includes an external header via extern: fn name(parameters) : returnType.
+#raw("total = 0") · #raw("total += 1") · #raw("total -= 1") · #raw("total++") · #raw("total--")
 
-```rust
-extern: fn hello()
-extern: fn hello(i : int) : int
-```
+=== expression <expression>
 
-== Literal
+#raw("x + y * 2") · #raw("ready && x < y")
 
-A terminal value written directly in source: integer or float.
+=== logical-or <logical-or>
 
-```rust
-0
-42
-3.14
-10.
-```
+#raw("ready || finished")
 
-== Integer
+=== logical-and <logical-and>
 
-A whole-number literal of one or more digits.
+#raw("ready && x < y")
 
-```rust
-0
-7
-123456
-```
+=== equality <equality>
 
-== Float
+#raw("x == y") · #raw("x != y") · #raw("true == 2 < 3")
 
-A decimal literal with digits and a dot, with or without trailing digits.
+The last example groups as #raw("true == (2 < 3)").
 
-```rust
-3.14
-0.5
-10.
-```
+=== ordering <ordering>
 
-== String
+#raw("x < y") · #raw("x > y") · #raw("x <= y") · #raw("x >= y")
 
-A series of characters enclose in double quotation marks
+=== bit-or <bit-or>
 
-```rust
-"hello@123"
-"Bye"
-" "
-```
+#raw("x | y")
 
-== Identifier
+=== bit-xor <bit-xor>
 
-A name starting with a letter or `_`, followed by letters, digits, or `_`.
+#raw("x ^ y")
 
-```rust
-counter
-_tmp2
-sum_total
-```
+=== bit-and <bit-and>
 
-== Type
+#raw("x & y")
 
-A type name; structurally identical to an identifier.
+=== shift <shift>
 
-```rust
-int
-float
-bool
-size_t
-```
+#raw("x << 1") · #raw("x >> 1")
 
-== Expr
+=== additive <additive>
 
-The entry point for expressions; equivalent to `<logical-or>`.
+#raw("x + y") · #raw("x - y - 1")
 
-```rust
-x + 1
-count < max && ready
-add(1, 2) * 3
-```
+=== multiplicative <multiplicative>
 
-== Logical OR
+#raw("x * y") · #raw("x / 2") · #raw("x % 3")
 
-Boolean disjunction.
+=== unary <unary>
 
-Formal definition:
-- For boolean operands `a, b ∈ {false, true}`, `a || b = true` iff `a = true` or `b = true`.
+#raw("-x") · #raw("~x") · #raw("!ready") · #raw("&x") · #raw("*address")
 
-Truth table:
+=== postfix <postfix>
 
-#table(
-  columns: 3,
-  [a], [b], [a || b],
-  [false], [false], [false],
-  [false], [true], [true],
-  [true], [false], [true],
-  [true], [true], [true],
-)
+#raw("origin().x") · #raw("points[index].x as f64")
 
-```rust
-is_admin || is_owner || debug_mode
-```
+=== call <call>
 
-== Logical AND
-
-Boolean conjunction.
+#raw("origin()") · #raw("sum(x, y,)")
 
-Formal definition:
-- For boolean operands `a, b ∈ {false, true}`, `a && b = true` iff `a = true` and `b = true`.
-
-Truth table:
+=== arguments <arguments>
 
-#table(
-  columns: 3,
-  [a], [b], [a && b],
-  [false], [false], [false],
-  [false], [true], [false],
-  [true], [false], [false],
-  [true], [true], [true],
-)
+#raw("x, y + 1") · #raw("x, y + 1,")
 
-```rust
-x > 0 && x < 10 && ready
-```
+=== field-access <field-access>
 
-== Comparison
+#raw(".x") · #raw(".color")
 
-Relational and equality operators producing a boolean result.
+For example, #raw("point.x") uses #raw("point") as its base.
 
-Formal definition:
-- `a == b` is true iff `a` and `b` have equal values.
-- `a != b` is true iff `a` and `b` have different values.
-- `a < b` is true iff `a` is strictly less than `b`.
-- `a > b` is true iff `a` is strictly greater than `b`.
-- `a <= b` is true iff `a < b` or `a == b`.
-- `a >= b` is true iff `a > b` or `a == b`.
+=== indexing <indexing>
 
-```rust
-if (x > 0 && x < 10 || ready) {
-  x = x + 1;
-}
-```
+#raw("[index]") · #raw("[0]")
 
-== Bitwise OR
+For example, #raw("points[index]") requires a #raw("usize") index.
 
-Bitwise inclusive OR.
+=== cast <cast>
 
-Formal definition:
-- For integer operands `x` and `y`, `(x | y)_i = x_i OR y_i` for each bit position `i`.
+#raw("as i32") · #raw("as f64")
 
-Per-bit truth table:
+For example, #raw("3.9 as i32 as f64") applies the casts from left to right.
 
-#table(
-  columns: 3,
-  [$x_i$], [$y_i$], [$(x | y)_i$],
-  [0], [0], [0],
-  [0], [1], [1],
-  [1], [0], [1],
-  [1], [1], [1],
-)
+=== cast-type <cast-type>
 
-```rust
-flags = read | write | exec;
-```
+#raw("i32") · #raw("f64") · #raw("bool")
 
-== Bitwise XOR
+=== primary <primary>
 
-Bitwise exclusive OR.
+#raw("42") · #raw("1.5") · #raw("true") · #raw("\"point\"") · #raw("point") · #raw("[1, 2]") · #raw("Point { x: 1, y: 2 }") · #raw("(x + y)")
 
-Formal definition:
-- For integer operands `x` and `y`, `(x ^ y)_i = 1` iff `x_i != y_i` for each bit position `i`.
+=== array-literal <array-literal>
 
-Per-bit truth table:
+#raw("[1, 2]") · #raw("[1, 2,]")
 
-#table(
-  columns: 3,
-  [$x_i$], [$y_i$], [$(x^y)_i$],
-  [0], [0], [0],
-  [0], [1], [1],
-  [1], [0], [1],
-  [1], [1], [0],
-)
+=== struct-literal <struct-literal>
 
-```rust
-checksum = left ^ right;
-```
+#raw("Point { x: 1, y: 2 }") · #raw("Point { x: 1, y: 2, }")
 
-== Bitwise AND
+=== field-initializers <field-initializers>
 
-Bitwise AND.
+#raw("x: 1, y: 2") · #raw("x: 1, y: 2,")
 
-Formal definition:
-- For integer operands `x` and `y`, `(x & y)_i = x_i AND y_i` for each bit position `i`.
+=== field-initializer <field-initializer>
 
-Per-bit truth table:
+#raw("x: 1") · #raw("y: x + 2")
 
-#table(
-  columns: 3,
-  [$x_i$], [$y_i$], [$(x & y)_i$],
-  [0], [0], [0],
-  [0], [1], [0],
-  [1], [0], [0],
-  [1], [1], [1],
-)
+=== boolean <boolean>
 
-```rust
-flags = flags | 1;
-flags = flags & 7;
-flags = flags ^ 2;
-```
+#raw("true") · #raw("false")
 
-== Additive
+=== integer <integer>
 
-The `+` and `-` operator layer.
+#raw("0") · #raw("42")
 
-```rust
-total = a + b - c;
-offset = base - 4;
-```
+=== float <float>
 
-== Multiplicative
+#raw("10.") · #raw("1.25") · #raw("2e3") · #raw("3.5E-2")
 
-The `*`, `/`, and `%` operator layer.
+=== exponent <exponent>
 
-```rust
-area = width * height;
-half = value / 2;
-bucket = id % 8;
-```
+#raw("e3") · #raw("E-2") · #raw("e+1")
 
-== Cast
+=== string-literal <string-literal>
 
-A type conversion written as `(Type) expression`.
+#raw("\"point\"") · #raw("\"first\\nsecond\"") · #raw("\"\\\"quote\\\"\"")
 
-```rust
-int whole = (int)3.14;
-float ratio = (float)count / (float)total;
-```
+=== string-character <string-character>
 
+#raw("p") · #raw("7") · #raw(" ")
 
-== Unary
+The last example is a space.
 
-Prefix operators `+`, `-`, `~`, `!` applied to a postfix expression.
+=== escape <escape>
 
-```rust
-int signed = -value;
-int masked = ~flags;
-bool enabled = !ready;
-int whole = (int)3.14;
-```
+#raw("\\n") · #raw("\\r") · #raw("\\t") · #raw("\\0") · #raw("\\\"") · #raw("\\\\")
 
-== Postfix
+=== identifier <identifier>
 
-A primary expression followed by an optional function call.
+#raw("point") · #raw("_count2") · #raw("sum_total")
 
-```rust
-add(1, 2);
-print(result);
-```
+=== digit <digit>
 
-== Arguments
+#raw("0") · #raw("7") · #raw("9")
 
-A comma-separated list of expressions in a function call.
+=== letter <letter>
 
-```rust
-print(value);
-mix(r, g, b);
-clamp(x + 1, 0, max - 1);
-```
-
-== Primary
-
-Base expression: literal, identifier, or parenthesized expression.
-
-```rust
-42
-counter
-(a + b) * c
-```
-
-== Digit
-
-One character with ASCII value in the range 48 to 57 inclusive (`0` through `9`).
-
-```rust
-0..9
-```
-
-== Letter
-
-One character with ASCII value in the range 65 to 90 inclusive (`A` through `Z`), or 97 to 122 inclusive (`a` through `z`).
-```rust
-A..Z | a..z
-```
+#raw("A") · #raw("x") · #raw("Z")

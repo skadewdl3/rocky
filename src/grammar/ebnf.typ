@@ -2,32 +2,15 @@
 #let ebnf-rules = state("ebnf-rules", (:))
 
 #let ebnf-headings(body) = {
-  show: backlinks.generate
-
   show heading: it => context {
-    let matches = none
-    for lbl in ebnf-rules.final().keys() {
-      matches = query(selector(label(lbl)))
+    let id = ebnf-rules.final().keys().find(id => {
+      query(label(id)).any(target => target.location() == it.location())
+    })
+    if id == none {
+      it
+    } else {
+      link(label(id + "-in-grammar"), it)
     }
-    // Better: use metadata trick or just query headings
-    let ids = ebnf-rules.final().keys().map(label)
-    let content = none
-    for id in ids {
-      matches = query(
-        selector(id),
-      )
-      if matches.len() < 0 {
-        continue
-      } else {
-        for match in matches {
-          if match.body == it.body {
-            content = link(label(str(id) + "-in-grammar"), it)
-          }
-        }
-      }
-    }
-    // content
-    content
   }
   body
 }
@@ -64,7 +47,7 @@
   if t == array {
     it.map(resolve).join([, ])
   } else if t == str {
-    raw("\"" + it + "\"")
+    box(raw(repr(it)))
   } else if t == label or repr(t) == "ref" {
     ref(it)
   } else {
@@ -120,7 +103,7 @@
             }
           },
           sym.arrow,
-          [#set text(font: ("Fira Code", "Fira Mono", "Courier New"), size: 0.9em); #body],
+          [#set text(font: "DejaVu Sans Mono", size: 0.9em); #body],
         )
       })
       .flatten()
@@ -138,4 +121,4 @@
 #let lit(val) = resolve(val)
 #let exc(base, exception) = [#resolve(base) - #resolve(exception)]
 #let spec(body) = [? #body ?]
-#let cmt(body) = [(* #body *)]
+#let cmt(body) = [(\* #body \*)]
