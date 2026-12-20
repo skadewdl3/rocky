@@ -200,6 +200,8 @@ if (!args["skip-doxygen"] && !args["skip-build"] && !args["skip-docs"]) {
     readFileSync(resolve(CODE, "Doxyfile"), "utf-8"),
     "GENERATE_XML = YES",
     "GENERATE_HTML = NO",
+    "OPTIMIZE_OUTPUT_FOR_C = YES",
+    "TYPEDEF_HIDES_STRUCT = YES",
     `OUTPUT_DIRECTORY = "${docsDir}"`,
     `INPUT += "${resolve(SRC, "scripts", "docs-groups.dox")}"`,
     "",
@@ -218,7 +220,10 @@ if (!args["skip-doxygen"] && !args["skip-build"] && !args["skip-docs"]) {
       throw new Error("Moxygen did not generate api.md for the ungrouped API.");
     }
 
-    for (const [name, markdown] of normalizeGeneratedDocs(files)) {
+    const sourceCommit = (await $`git -C ${CODE} rev-parse HEAD`.text()).trim();
+    const sourceBase = `${REPO_URL}/blob/${sourceCommit}`;
+
+    for (const [name, markdown] of normalizeGeneratedDocs(files, sourceBase)) {
       writeFileSync(resolve(PUBLIC, "docs", name), markdown);
     }
   } finally {

@@ -1,136 +1,141 @@
 ---
 import "../styles/global.css";
+import { ArrowUpRight, Menu, Moon, Sun } from "@lucide/astro";
 export const prerender = false;
+
+interface Props {
+    title?: string;
+}
+
+const { title = "Rocky — OSS Systems Community" } = Astro.props;
 const name = Astro.url.pathname;
 const name1 = name.split("/").filter(Boolean)[0];
-const { title = "Rocky" } = Astro.props;
+const navLinks = [
+    { href: "/sessions-and-resources", label: "Sessions & Resources", section: "sessions-and-resources" },
+    { href: "/docs", label: "Docs", section: "docs" },
+];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="rocky-site">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{title} — OSS Systems Community</title>
+        <script is:inline>
+            try {
+                const theme = localStorage.getItem("rocky-theme");
+                if (theme === "light" || theme === "dark") {
+                    document.documentElement.dataset.theme = theme;
+                }
+            } catch {
+                // System theme still works when storage is unavailable.
+            }
+        </script>
+        <title>{title}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link
             href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
             rel="stylesheet"
         />
-        <style>
-            /* noise overlay — needs ::before pseudo-element */
-            body::before {
-                content: "";
-                position: fixed;
-                inset: 0;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-                pointer-events: none;
-                z-index: 9999;
-            }
-
-            /* custom scrollbar — no Tailwind equivalent */
-            ::-webkit-scrollbar       { width: 10px; }
-            ::-webkit-scrollbar-track { background: #f5f0e8; }
-            ::-webkit-scrollbar-thumb { background: #000; }
-
-            /* paint-order not available in Tailwind */
-            .logo-accent {
-                color: #f0e000;
-                -webkit-text-stroke: 2px #000;
-                paint-order: stroke fill;
-            }
-
-            /* toggled by JS — open state must stay in CSS */
-            .mobile-nav      { display: none; }
-            .mobile-nav.open { display: flex; }
-
-            /* ticker keyframe */
-            @keyframes ticker {
-                from { transform: translateX(0); }
-                to   { transform: translateX(-50%); }
-            }
-            .ticker-inner {
-                display: inline-flex;
-                white-space: nowrap;
-                animation: ticker 24s linear infinite;
-            }
-        </style>
         <slot name="styles" />
     </head>
 
-    <body class="bg-[#f5f0e8] text-black min-h-screen" style="font-family:'Space Mono',monospace;">
-        <div class="flex flex-col justify-between min-h-screen">
-            <div>
-                <!-- ── HEADER ── -->
-                <header class="border-b-4 border-black bg-[#f5f0e8]">
-                    <div class="flex items-stretch justify-between">
+    <body class="min-h-screen bg-docs-bg font-rocky-body text-docs-fg">
+        <div class="flex min-h-screen flex-col">
+            <!-- ── HEADER ── -->
+            <header class="sticky top-0 z-40 border-b border-docs-border bg-docs-surface text-docs-fg">
+                <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+                    <a
+                        href="/"
+                        class="inline-flex shrink-0 items-baseline rounded-sm bg-rocky-ink px-2.5 py-1 font-rocky-display text-rocky-paper text-[1.65rem] leading-none tracking-[0.12em] no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                    >
+                        <span>ROC</span>
+                        <span class="text-rocky-yellow">KY</span>
+                    </a>
 
-                        <!-- Logo -->
-                        <div class="flex items-center shrink-0 bg-black px-6 py-4">
-                            <a
-                                href="/"
-                                class="inline-flex items-baseline leading-none no-underline bg-black border-4 border-black px-3 py-1"
-                                style="font-family:'Bebas Neue',sans-serif; font-size:1.75rem; letter-spacing:0.12em;"
-                            >
-                                <span class="text-white">ROC</span><span class="logo-accent">KY</span>
-                            </a>
-                        </div>
-
-                        <!-- Desktop nav (hidden on mobile) -->
-                        <nav class="hidden sm:flex items-stretch text-xs font-bold tracking-[0.15em] uppercase">
-                            <a
-                                href="/sessions-and-resources"
-                                class:list={[
-                                    "px-8 grid place-items-center no-underline border-l-4 border-black transition-colors duration-[120ms]",
-                                    name1 === "sessions-and-resources"
-                                        ? "bg-black text-[#f0e000]"
-                                        : "text-black hover:bg-[#f0e000]",
-                                ]}
-                            >Sessions &amp; Resources</a>
-                            <a
-                                href="/docs"
-                                class:list={[
-                                    "px-8 grid place-items-center no-underline border-l-4 border-black transition-colors duration-[120ms]",
-                                    name1 === "docs"
-                                        ? "bg-black text-[#f0e000]"
-                                        : "text-black hover:bg-[#f0e000]",
-                                ]}
-                            >Docs</a>
+                    <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+                        <nav
+                            aria-label="Primary"
+                            class="hidden items-center gap-1 sm:flex"
+                        >
+                            {navLinks.map(({ href, label, section }) => (
+                                <a
+                                    href={href}
+                                    aria-current={
+                                        name1 === section
+                                            ? "location"
+                                            : undefined
+                                    }
+                                    class:list={[
+                                        "rounded-full px-3 py-2 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent",
+                                        name1 === section
+                                            ? "bg-rocky-yellow text-rocky-ink"
+                                            : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
+                                    ]}
+                                >
+                                    {label}
+                                </a>
+                            ))}
                         </nav>
 
-                        <!-- Hamburger (mobile only) -->
+                        <button
+                            id="theme-toggle"
+                            type="button"
+                            aria-label="Switch to dark theme"
+                            class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent"
+                        >
+                            <span data-theme-icon="moon" aria-hidden="true">
+                                <Moon size={18} />
+                            </span>
+                            <span
+                                data-theme-icon="sun"
+                                aria-hidden="true"
+                                hidden
+                            >
+                                <Sun size={18} />
+                            </span>
+                        </button>
+
                         <button
                             id="nav-toggle"
+                            type="button"
                             aria-label="Toggle navigation"
+                            aria-controls="mobile-nav"
                             aria-expanded="false"
-                            class="sm:hidden flex flex-col justify-center gap-[5px] h-full px-5 border-l-4 border-black bg-transparent cursor-pointer"
+                            class="grid size-8 cursor-pointer place-items-center rounded-full border border-docs-border bg-docs-surface text-docs-fg motion-safe:transition-colors hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent sm:hidden"
                         >
-                            <span class="block w-[22px] h-[3px] bg-black"></span>
-                            <span class="block w-[22px] h-[3px] bg-black"></span>
-                            <span class="block w-[22px] h-[3px] bg-black"></span>
+                            <Menu size={20} aria-hidden="true" />
                         </button>
                     </div>
+                </div>
 
-                    <!-- Mobile nav drawer -->
-                    <nav id="mobile-nav" class="mobile-nav flex-col border-t-4 border-black">
+                <nav
+                    id="mobile-nav"
+                    aria-label="Primary"
+                    class="absolute inset-x-0 top-full border-b border-docs-border bg-docs-surface px-4 py-2 sm:hidden"
+                    hidden
+                >
+                    {navLinks.map(({ href, label, section }) => (
                         <a
-                            href="/sessions-and-resources"
+                            href={href}
+                            aria-current={
+                                name1 === section ? "location" : undefined
+                            }
                             class:list={[
-                                "px-6 py-[0.9rem] text-[0.75rem] font-bold tracking-[0.2em] uppercase no-underline border-b-2 border-black",
-                                name1 === "sessions-and-resources" ? "bg-black text-[#f0e000]" : "text-black",
+                                "block rounded-full px-3 py-3 text-sm font-bold no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-docs-accent",
+                                name1 === section
+                                    ? "bg-rocky-yellow text-rocky-ink"
+                                    : "text-docs-muted hover:bg-docs-bg hover:text-docs-fg",
                             ]}
-                        >Sessions &amp; Resources</a>
-                        <a
-                            href="/docs"
-                            class:list={[
-                                "px-6 py-[0.9rem] text-[0.75rem] font-bold tracking-[0.2em] uppercase no-underline",
-                                name1 === "docs" ? "bg-black text-[#f0e000]" : "text-black",
-                            ]}
-                        >Docs</a>
-                    </nav>
-                </header>
+                        >
+                            {label}
+                        </a>
+                    ))}
+                </nav>
+            </header>
 
+            <div class="flex-1">
                 <slot />
             </div>
 
@@ -138,24 +143,144 @@ const { title = "Rocky" } = Astro.props;
                 <slot name="footer" />
 
                 <!-- ── FOOTER ── -->
-                <footer class="border-t-4 border-black flex flex-wrap items-center justify-between gap-4 px-6 py-3 bg-black text-[#f0e000]">
-                    <span style="font-family:'Bebas Neue',sans-serif; font-size:1.2rem; letter-spacing:0.12em;">
-                        A Working JIT Compiler — Built Together
-                    </span>
-                    <span class="text-[0.65rem] tracking-[0.3em] uppercase opacity-60">
-                        VIT OSS Systems Community
-                    </span>
+                <footer class="border-t border-docs-border bg-docs-surface font-sans text-docs-fg">
+                    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+                        <div class="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+                            <div class="max-w-sm">
+                                <a
+                                    href="/"
+                                    class="inline-flex items-baseline rounded-sm bg-rocky-ink px-2.5 py-1 font-rocky-display text-[1.45rem] leading-none tracking-[0.12em] text-rocky-paper no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                                >
+                                    <span>ROC</span>
+                                    <span class="text-rocky-yellow">KY</span>
+                                </a>
+                                <p class="mt-3 text-sm leading-relaxed text-docs-muted">
+                                    An open-source compiler project from the VIT
+                                    OSS Systems Community.
+                                </p>
+                            </div>
+
+                            <nav
+                                aria-label="Footer"
+                                class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold"
+                            >
+                                <a
+                                    href="/docs"
+                                    class="rounded-sm py-1 hover:text-docs-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                                >
+                                    Docs
+                                </a>
+                                <a
+                                    href="/sessions-and-resources"
+                                    class="rounded-sm py-1 hover:text-docs-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                                >
+                                    Sessions &amp; Resources
+                                </a>
+                                <a
+                                    href="https://github.com/skadewdl3/rocky"
+                                    class="inline-flex items-center gap-1 rounded-sm py-1 hover:text-docs-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                                >
+                                    GitHub
+                                    <ArrowUpRight
+                                        size={14}
+                                        aria-hidden="true"
+                                    />
+                                </a>
+                            </nav>
+                        </div>
+
+                        <div class="mt-7 border-t border-docs-border pt-4 text-xs text-docs-muted">
+                            Released under the
+                            <a
+                                href="https://github.com/skadewdl3/rocky/blob/main/LICENSE"
+                                class="rounded-sm underline underline-offset-4 hover:text-docs-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent"
+                            >
+                                MIT License
+                            </a>
+                            .
+                        </div>
+                    </div>
                 </footer>
             </div>
         </div>
 
         <script>
-            const toggle = document.getElementById("nav-toggle");
+            const navToggle = document.getElementById("nav-toggle");
             const mobileNav = document.getElementById("mobile-nav");
-            toggle?.addEventListener("click", () => {
-                const open = mobileNav?.classList.toggle("open");
-                toggle.setAttribute("aria-expanded", String(open));
-            });
+
+            if (navToggle && mobileNav) {
+                const setMenuOpen = (open: boolean) => {
+                    mobileNav.hidden = !open;
+                    navToggle.setAttribute("aria-expanded", String(open));
+                };
+
+                navToggle.addEventListener("click", () =>
+                    setMenuOpen(mobileNav.hidden),
+                );
+                navToggle
+                    .closest("header")
+                    ?.addEventListener("keydown", (event) => {
+                        if (event.key === "Escape" && !mobileNav.hidden) {
+                            setMenuOpen(false);
+                            navToggle.focus();
+                        }
+                    });
+            }
+
+            const themeToggle = document.getElementById("theme-toggle");
+            const themeRoot = document.documentElement;
+            const systemDark = matchMedia("(prefers-color-scheme: dark)");
+            const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+            if (themeToggle) {
+                const moon = themeToggle.querySelector(
+                    "[data-theme-icon='moon']",
+                );
+                const sun = themeToggle.querySelector(
+                    "[data-theme-icon='sun']",
+                );
+                const isDark = () =>
+                    themeRoot.dataset.theme === "dark" ||
+                    (!themeRoot.dataset.theme && systemDark.matches);
+
+                const syncThemeButton = () => {
+                    const dark = isDark();
+                    moon?.toggleAttribute("hidden", dark);
+                    sun?.toggleAttribute("hidden", !dark);
+                    const label = dark
+                        ? "Switch to light theme"
+                        : "Switch to dark theme";
+                    themeToggle.setAttribute("aria-label", label);
+                    themeToggle.title = label;
+                };
+
+                const switchTheme = () => {
+                    const nextTheme = isDark() ? "light" : "dark";
+                    themeRoot.dataset.theme = nextTheme;
+
+                    try {
+                        localStorage.setItem("rocky-theme", nextTheme);
+                    } catch {
+                        // The theme still applies to the current page.
+                    }
+
+                    syncThemeButton();
+                };
+
+                themeToggle.addEventListener("click", () => {
+                    if (
+                        !reduceMotion.matches &&
+                        typeof document.startViewTransition === "function"
+                    ) {
+                        document.startViewTransition(switchTheme);
+                    } else {
+                        switchTheme();
+                    }
+                });
+
+                systemDark.addEventListener("change", syncThemeButton);
+                syncThemeButton();
+            }
         </script>
     </body>
 </html>

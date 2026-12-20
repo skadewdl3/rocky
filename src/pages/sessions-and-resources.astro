@@ -1,160 +1,160 @@
 ---
+import { ArrowUpRight, Play, Presentation } from "@lucide/astro";
 import Default from "../layouts/Default.astro";
 
 export const prerender = false;
 
-let slides: Record<
-    string,
-    { title: string; description: string; date?: string; video?: string; pdf?: boolean }
-> = {};
-
-try {
-    const res = await fetch(new URL("/slides.json", Astro.url));
-    slides = await res.json();
-} catch (e) {
-    // fallback: empty
+interface Resource {
+    pdfUrl?: string;
+    title: string;
+    description?: string;
+    date?: { label: string; datetime?: string };
+    video?: string;
 }
 
-const entries = Object.entries(slides).map(([slug, meta]) => ({
-    ...meta,
-    pdfUrl: meta.pdf === false ? undefined : `${slug}.pdf`,
-}));
+const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
+function formatResourceDate(value: unknown): Resource["date"] {
+    if (typeof value !== "string" || !value.trim()) return;
+    const label = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
+        const date = new Date(label + "T00:00:00Z");
+        if (Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === label) {
+            return { label: dateFormat.format(date), datetime: label };
+        }
+    }
+    return { label };
+}
+
+function recordingUrl(value: unknown): Resource["video"] {
+    if (typeof value !== "string" || !value.trim()) return;
+    try {
+        const url = new URL(value, Astro.url);
+        if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+    } catch {
+        // A deck can still be displayed when its recording URL is invalid.
+    }
+}
+
+async function loadResources(): Promise<Resource[]> {
+    try {
+        const response = await fetch(new URL("/slides.json", Astro.url));
+        if (!response.ok) return [];
+        const manifest: unknown = await response.json();
+        if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return [];
+
+        const resources: Resource[] = [];
+        for (const [key, value] of Object.entries(manifest)) {
+            if (!/^\/[^/]+$/.test(key) || !value || typeof value !== "object") continue;
+            const slug = key.slice(1);
+            const meta = value as Record<string, unknown>;
+            resources.push({
+                pdfUrl: meta.pdf === false ? undefined : "/" + encodeURIComponent(slug) + ".pdf",
+                title: typeof meta.title === "string" && meta.title.trim()
+                    ? meta.title.trim()
+                    : slug.replace(/[-_]+/g, " "),
+                description: typeof meta.description === "string" ? meta.description.trim() : undefined,
+                date: formatResourceDate(meta.date),
+                video: recordingUrl(meta.video),
+            });
+        }
+        return resources;
+    } catch {
+        return [];
+    }
+}
+
+const resources = await loadResources();
 ---
 
-<Default title="Sessions & Resources">
-    <style slot="styles">
-        /* clamp() font size — no Tailwind equivalent */
-        .card-title {
-            font-size: clamp(1.1rem, 4vw, 1.6rem);
-            line-height: 1;
-        }
-        .empty-label {
-            font-size: clamp(1.5rem, 6vw, 2.5rem);
-        }
+<Default title="Sessions & Resources — Rocky">
+    <main class="bg-docs-bg font-sans">
+        <section aria-labelledby="sessions-heading" class="border-b border-docs-border/20 bg-docs-surface">
+            <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+                <p class="flex items-center gap-3 font-rocky-body text-xs font-bold tracking-[0.12em] text-docs-muted uppercase">
+                    <span aria-hidden="true" class="h-0.5 w-7 bg-docs-accent"></span>
+                    VIT OSS Systems Community
+                </p>
+                <h1 id="sessions-heading" class="mt-4 text-[clamp(2.75rem,6vw,4.75rem)] leading-none font-semibold tracking-[-0.055em]">
+                    Sessions &amp; Resources
+                </h1>
+                <p class="mt-5 max-w-xl text-base leading-relaxed text-docs-muted sm:text-lg">
+                    Browse community sessions and reference decks. Open slides as PDFs and watch recordings when available.
+                </p>
+            </div>
+        </section>
 
-        /* hover-child selectors — Tailwind can't target children on parent hover */
-        .resource-card:is(:hover, :focus-within)             { background: #f0e000; }
-        .resource-card:is(:hover, :focus-within) .card-index { background: #000; color: #f0e000; }
-        .resource-card:is(:hover, :focus-within) .card-arrow { opacity: 1; transform: translateX(0); }
-
-        /* arrow starts hidden/offset */
-        .card-arrow {
-            opacity: 0;
-            transform: translateX(-6px);
-            transition: opacity 0.15s, transform 0.15s;
-        }
-
-        /* mobile: inline arrow via ::after pseudo */
-        @media (max-width: 520px) {
-            .card-title::after {
-                content: " →";
-                opacity: 0.4;
-            }
-        }
-    </style>
-
-    <main class="grid grid-cols-1">
-        <section class="flex flex-col">
-
-            <!-- Column header bar -->
-            <div class="grid border-b-4 border-black bg-black text-[#f0e000]"
-                 style="grid-template-columns: 60px 1fr;">
-                <!-- on mobile shrink to 48px -->
-                <div class="flex items-center justify-center px-3 py-2 border-r-4 border-[#f0e000] min-w-[48px] sm:min-w-[60px]">
-                    <span class="tracking-[0.15em]" style="font-family:'Bebas Neue',sans-serif; font-size:0.85rem;">#</span>
-                </div>
-                <div class="flex items-center px-4 sm:px-6 py-2">
-                    <span class="tracking-[0.15em]" style="font-family:'Bebas Neue',sans-serif; font-size:0.85rem;">Title / Description</span>
-                </div>
+        <section aria-labelledby="resource-list-heading" class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+            <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="resource-list-heading" class="text-2xl font-semibold tracking-tight">Browse resources</h2>
+                {resources.length > 0 && (
+                    <p class="text-sm text-docs-muted">
+                        {resources.length} {resources.length === 1 ? "resource" : "resources"}
+                    </p>
+                )}
             </div>
 
-            <!-- Empty state -->
-            {entries.length === 0 && (
-                <div class="flex items-center justify-center flex-1 px-6 py-24 opacity-30">
-                    <span class="empty-label tracking-[0.15em]" style="font-family:'Bebas Neue',sans-serif;">
-                        No sessions or resources found
-                    </span>
+            {resources.length === 0 ? (
+                <div class="rounded-xl border border-docs-border/25 bg-docs-surface px-5 py-6 sm:px-7">
+                    <h3 class="font-semibold">No sessions or resources available</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-docs-muted">
+                        You can still browse the
+                        <a href="/docs" class="text-docs-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-docs-accent">API reference</a>.
+                    </p>
                 </div>
+            ) : (
+                <ul class="grid gap-4 sm:grid-cols-2">
+                    {resources.map((resource) => (
+                        <li class="min-w-0">
+                            <article class="flex h-full min-w-0 flex-col rounded-xl border border-docs-border/25 bg-docs-surface p-5 sm:p-6">
+                                <div class="mb-4 flex items-center justify-between gap-3">
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-rocky-yellow text-rocky-ink">
+                                        {resource.pdfUrl ? <Presentation size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+                                    </span>
+                                    {resource.date && (
+                                        resource.date.datetime ? (
+                                            <time datetime={resource.date.datetime} class="text-right text-sm text-docs-muted">{resource.date.label}</time>
+                                        ) : (
+                                            <span class="text-right text-sm text-docs-muted">{resource.date.label}</span>
+                                        )
+                                    )}
+                                </div>
+                                <h3 class="text-xl leading-snug font-semibold tracking-tight wrap-anywhere">{resource.title}</h3>
+                                {resource.description && (
+                                    <p class="mt-2 max-w-[60ch] text-sm leading-relaxed text-docs-muted wrap-anywhere">{resource.description}</p>
+                                )}
+
+                                <div class="mt-auto flex flex-wrap items-center gap-2.5 pt-5">
+                                    {resource.pdfUrl && (
+                                        <a
+                                            href={resource.pdfUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-rocky-yellow px-4 text-sm font-semibold text-rocky-ink no-underline hover:bg-[#fff066] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
+                                        >
+                                            Open PDF
+                                            <span class="sr-only"> for {resource.title} (opens in a new tab)</span>
+                                            <ArrowUpRight size={16} aria-hidden="true" class="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+                                        </a>
+                                    )}
+                                    {resource.video && (
+                                        <a
+                                            href={resource.video}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-docs-border/40 px-4 text-sm font-semibold text-docs-fg no-underline hover:border-docs-accent hover:bg-docs-bg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors"
+                                        >
+                                            <Play size={15} aria-hidden="true" />
+                                            Watch recording
+                                            <span class="sr-only"> for {resource.title} (opens in a new tab)</span>
+                                        </a>
+                                    )}
+                                </div>
+                            </article>
+                        </li>
+                    ))}
+                </ul>
             )}
-
-            {entries.map((entry, i) => (
-                <div
-                    class="resource-card relative grid border-b-4 border-black transition-colors duration-[150ms]"
-                    style="grid-template-columns: 48px 1fr auto;"
-                >
-                    <!-- Index -->
-                    <div
-                        class="card-index flex items-center justify-center border-r-4 border-black bg-[#f5f0e8] py-5 tracking-[0.05em] transition-colors duration-[150ms] min-w-[48px] sm:min-w-[60px] text-lg sm:text-2xl"
-                        style="font-family:'Bebas Neue',sans-serif;"
-                    >
-                        {(i + 1).toString().padStart(2, "0")}
-                    </div>
-
-                    <!-- Body -->
-                    <div class="flex flex-col gap-[0.35rem] min-w-0 px-4 py-4 sm:px-6 sm:py-5">
-                        <div
-                            class="card-title tracking-[0.06em]"
-                            style="font-family:'Bebas Neue',sans-serif;"
-                        >{entry.title}</div>
-
-                        {entry.description && (
-                            <div
-                                class="text-[0.68rem] leading-[1.55] opacity-60 max-w-[56ch] break-words"
-                                style="font-family:'Space Mono',monospace;"
-                            >{entry.description}</div>
-                        )}
-
-                        <div class="flex flex-wrap gap-2 mt-1">
-                            {entry.pdfUrl && (
-                                <a
-                                    href={entry.pdfUrl}
-                                    aria-label={`Open PDF for ${entry.title}`}
-                                    target="_blank"
-                                    rel="noopener"
-                                    class="text-[0.6rem] font-bold tracking-[0.18em] uppercase border-2 border-black px-[7px] py-[2px] text-black/70 whitespace-nowrap after:absolute after:inset-0"
-                                    style="font-family:'Space Mono',monospace;"
-                                >PDF</a>
-                            )}
-                            {entry.date && (
-                                <span class="text-[0.6rem] font-bold tracking-[0.18em] uppercase border-2 border-black px-[7px] py-[2px] opacity-55 whitespace-nowrap"
-                                      style="font-family:'Space Mono',monospace;">{entry.date}</span>
-                            )}
-                            {entry.video && (
-                                <a
-                                    href={entry.video}
-                                    aria-label={`Watch ${entry.title}`}
-                                    target="_blank"
-                                    rel="noopener"
-                                    class:list={[
-                                        "text-[0.6rem] font-bold tracking-[0.18em] uppercase bg-black text-[#f0e000] border-2 border-black px-[7px] py-[2px] whitespace-nowrap",
-                                        entry.pdfUrl ? "relative z-10" : "after:absolute after:inset-0",
-                                    ]}
-                                    style="font-family:'Space Mono',monospace;"
-                                >▶ Video</a>
-                            )}
-                        </div>
-                    </div>
-
-                    <!-- Arrow (hidden on mobile via parent grid shrinking) -->
-                    <div class="hidden sm:flex items-center px-6">
-                        <span class="card-arrow" style="font-family:'Bebas Neue',sans-serif; font-size:2rem;">→</span>
-                    </div>
-                </div>
-            ))}
-
         </section>
     </main>
-
-    <!-- Ticker -->
-    <div slot="footer" class="border-t-4 border-b-4 border-black overflow-hidden py-2 bg-[#f0e000]">
-        <div class="ticker-inner">
-            {[...entries, ...entries].map((e) => (
-                <span
-                    class="px-8 opacity-70 tracking-[0.15em]"
-                    style="font-family:'Bebas Neue',sans-serif; font-size:0.85rem;"
-                >{e.title} ░</span>
-            ))}
-        </div>
-    </div>
-
 </Default>

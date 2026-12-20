@@ -15,12 +15,14 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^13.2.2",
+    "@lucide/astro": "^1.94.0",
     "@tailwindcss/vite": "^4.2.4",
     "astro": "^6.1.10",
     "moxygen": "^2.1.19",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",
+    "shiki": "4.0.2",
     "tailwindcss": "^4.2.4",
     "unified": "^11.0.5",
     "wrangler": "^4.86.0"

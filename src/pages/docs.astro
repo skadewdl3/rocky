@@ -1,11 +1,38 @@
 ---
+import { ArrowUpRight, FileCode } from "@lucide/astro";
 import Default from "../layouts/Default.astro";
 
 const modules = import.meta.glob("../../public/docs/**/*.md", {
-    eager: true,
-    import: "default",
     query: "?raw",
+    import: "default",
 });
+
+const moduleInfo: Record<string, { title: string; description: string }> = {
+    api: {
+        title: "API overview",
+        description:
+            "Browse the full index of groups, types, and compiler symbols.",
+    },
+    Core: {
+        title: "Core",
+        description:
+            "Memory allocation, data structures, and the compiler pass manager.",
+    },
+    Debug: {
+        title: "Debug",
+        description: "Token diagnostics and tools for inspecting syntax trees.",
+    },
+    JIT: {
+        title: "JIT",
+        description:
+            "Create modules, compile code, and look up functions at runtime.",
+    },
+    Lexer: {
+        title: "Lexer",
+        description:
+            "Turn Rocky source text into tokens for the compiler frontend.",
+    },
+};
 
 const docs = Object.keys(modules)
     .map((path) => {
@@ -13,120 +40,94 @@ const docs = Object.keys(modules)
             .replace("../../public/docs/", "")
             .replace(/\.md$/, "");
         const name = slug.split("/").at(-1) ?? slug;
+        const info = moduleInfo[name];
 
         return {
-            name,
             slug,
-            href: `/docs/${slug}`,
+            title: info?.title ?? name,
+            description: info?.description,
+            href: "/docs/" + slug.split("/").map(encodeURIComponent).join("/"),
         };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort(
+        (a, b) =>
+            Number(b.slug === "api") - Number(a.slug === "api") ||
+            a.title.localeCompare(b.title),
+    );
 ---
 
-<Default>
-    <style slot="styles">
-        .docs-title {
-            font-size: clamp(3rem, 8vw, 6rem);
-            line-height: 0.9;
-        }
-
-        .doc-card:hover {
-            background: #f0e000;
-        }
-
-        .doc-card:hover .doc-index {
-            background: #000;
-            color: #f0e000;
-        }
-    </style>
-
-    <main class="border-b-4 border-black">
+<Default title="API reference — Rocky">
+    <main class="bg-docs-bg font-sans">
         <section
-            class="grid grid-cols-1 lg:grid-cols-[320px_1fr] min-h-[calc(100vh-8rem)]"
+            aria-labelledby="docs-heading"
+            class="border-b border-docs-border/20 bg-docs-surface"
         >
-            <div
-                class="flex flex-col justify-between gap-10 bg-black text-[#f5f0e8] px-6 py-8 sm:px-8 lg:border-r-4 border-black"
-            >
-                <div class="flex flex-col gap-5">
+            <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+                <p class="flex items-center gap-3 font-rocky-body text-xs font-bold tracking-[0.12em] text-docs-muted uppercase">
                     <span
-                        class="text-[0.65rem] tracking-[0.22em] uppercase text-[#f0e000]"
-                    >
-                        Generated API Docs
-                    </span>
-                    <h1
-                        class="docs-title m-0 tracking-[0.04em]"
-                        style="font-family:'Bebas Neue',sans-serif;"
-                    >
-                        Docs
-                    </h1>
-                    <p class="m-0 text-[0.75rem] leading-[1.7] opacity-65 max-w-[38ch]">
-                        Built from the Markdown files generated in
-                        public/docs before the Astro app is built.
-                    </p>
-                </div>
-
-                <span class="text-[0.65rem] tracking-[0.18em] uppercase opacity-50">
-                    {docs.length} modules
-                </span>
-            </div>
-
-            <div class="bg-[#f5f0e8]">
-                <div
-                    class="grid border-b-4 border-black bg-[#f0e000]"
-                    style="grid-template-columns: 56px 1fr;"
+                        aria-hidden="true"
+                        class="h-0.5 w-7 bg-docs-accent"
+                    ></span>
+                    Rocky documentation
+                </p>
+                <h1
+                    id="docs-heading"
+                    class="mt-4 text-[clamp(2.75rem,6vw,4.75rem)] leading-none font-semibold tracking-[-0.055em]"
                 >
-                    <div
-                        class="grid place-items-center border-r-4 border-black py-3 text-[0.75rem] tracking-[0.16em]"
-                        style="font-family:'Bebas Neue',sans-serif;"
-                    >
-                        #
-                    </div>
-                    <div
-                        class="flex items-center px-5 py-3 text-[0.75rem] tracking-[0.16em]"
-                        style="font-family:'Bebas Neue',sans-serif;"
-                    >
-                        Module
-                    </div>
-                </div>
-
-                {docs.length === 0 && (
-                    <div class="px-6 py-16 opacity-50">
-                        No generated docs found.
-                    </div>
-                )}
-
-                {docs.map((doc, i) => (
-                    <a
-                        href={doc.href}
-                        class="doc-card grid no-underline text-black border-b-4 border-black transition-colors duration-[150ms]"
-                        style="grid-template-columns: 56px 1fr auto;"
-                    >
-                        <span
-                            class="doc-index grid place-items-center border-r-4 border-black bg-[#f5f0e8] py-5 transition-colors duration-[150ms]"
-                            style="font-family:'Bebas Neue',sans-serif; font-size:1.35rem;"
-                        >
-                            {(i + 1).toString().padStart(2, "0")}
-                        </span>
-                        <span class="flex flex-col gap-1 min-w-0 px-5 py-4">
-                            <span
-                                class="tracking-[0.06em]"
-                                style="font-family:'Bebas Neue',sans-serif; font-size:1.8rem;"
-                            >
-                                {doc.name}
-                            </span>
-                            <span class="text-[0.65rem] opacity-50 break-all">
-                                {doc.href}
-                            </span>
-                        </span>
-                        <span
-                            class="hidden sm:grid place-items-center px-6 text-3xl"
-                            style="font-family:'Bebas Neue',sans-serif;"
-                        >
-                            -&gt;
-                        </span>
-                    </a>
-                ))}
+                    API reference
+                </h1>
+                <p class="mt-5 max-w-xl text-base leading-relaxed text-docs-muted sm:text-lg">
+                    Explore the types and functions behind Rocky's compiler,
+                    from tokenizing source files to running native code.
+                </p>
             </div>
+        </section>
+
+        <section
+            aria-labelledby="modules-heading"
+            class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8"
+        >
+            <h2
+                id="modules-heading"
+                class="text-2xl font-semibold tracking-tight"
+            >
+                Modules
+            </h2>
+            {docs.length === 0 ? (
+                <p class="mt-4 rounded-xl border border-docs-border/25 bg-docs-surface px-5 py-6 text-docs-muted">
+                    No generated API docs are available yet.
+                </p>
+            ) : (
+                <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {docs.map((doc) => (
+                        <li class="min-w-0">
+                            <a
+                                href={doc.href}
+                                class="group flex h-full min-w-0 items-start gap-3 rounded-xl border border-docs-border/25 bg-docs-surface p-4 text-docs-fg no-underline hover:border-docs-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-docs-accent motion-safe:transition-colors sm:p-5"
+                            >
+                                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-rocky-yellow text-rocky-ink">
+                                    <FileCode size={19} aria-hidden="true" />
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold wrap-anywhere">
+                                        {doc.title}
+                                    </span>
+                                    {doc.description && (
+                                        <span class="mt-1 block text-sm leading-relaxed text-docs-muted">
+                                            {doc.description}
+                                        </span>
+                                    )}
+                                </span>
+                                <ArrowUpRight
+                                    size={17}
+                                    class="mt-1 shrink-0 text-docs-muted group-hover:text-docs-accent"
+                                    aria-hidden="true"
+                                />
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </section>
     </main>
 </Default>

@@ -137,7 +137,7 @@ function cleanTables(root: Root) {
     });
 }
 
-export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>): Map<string, string> {
+export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>, sourceBase?: string): Map<string, string> {
     const docs = new Map(Array.from(files, ([name, source]) => {
         const ast = markdown.parse(source);
         return ["/docs/" + encodeURIComponent(name), { name, ast, aliases: removeRepeatedSymbols(ast) }];
@@ -168,6 +168,27 @@ export function normalizeGeneratedDocs(files: ReadonlyMap<string, string>): Map<
         });
 
         cleanTables(ast);
+        if (sourceBase) {
+            visit(ast, (node) => {
+                if (node.type !== "paragraph") return;
+                const location = sourceLocation(node);
+                if (!location) return;
+
+                const [, file, line] = location;
+                const segments = file.split("/");
+                if (segments.some((part) => !part || part === "." || part === "..")) return;
+
+                const path = segments.map(encodeURIComponent).join("/");
+                node.children = [
+                    { type: "text", value: "Defined in " },
+                    {
+                        type: "link",
+                        url: `${sourceBase}/${path}#L${line}`,
+                        children: [{ type: "text", value: `${file}:${line}` }],
+                    },
+                ];
+            });
+        }
         result.set(name, markdown.stringify(ast));
     }
 
