@@ -34,6 +34,7 @@ add_executable(rocky
   src/lexer.c
   src/parser.c
   src/jit.c
+  src/module.c
   src/hashmap.c
   src/pass/manager.c
   src/pass/input.c
@@ -61,7 +62,7 @@ if(WIN32)
   )
 
 else()
-  llvm_map_components_to_libnames(llvm_libs core support native target mc asmprinter orcjit executionengine)
+  llvm_map_components_to_libnames(llvm_libs analysis core support native target mc asmprinter orcjit executionengine)
   target_link_libraries(rocky ${llvm_libs})
 endif()
 
