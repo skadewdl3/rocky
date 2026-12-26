@@ -6,40 +6,30 @@
 
 #include <rocky/jit.h>
 
+#include <llvm-c/Core.h>
+#include <llvm-c/Target.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-/** Maximum length of an automatically generated module name. */
-#define MODULE_NAME_MAX 256
-
-/** Creates a new mutable LLVM module when required. */
-static void jit_verify_module_mutable(JITContext* ctx) {
-    if (ctx->should_create_module) {
-        char namebuf[MODULE_NAME_MAX] = {0};
-        snprintf(namebuf, MODULE_NAME_MAX, "rocky_module_%d", ctx->created_module_count);
-
-        ctx->current_module.handle =
-            LLVMModuleCreateWithNameInContext((const char*)namebuf, ctx->ctx);
-        ctx->current_module.threadsafe_handle =
-            LLVMOrcCreateNewThreadSafeModule(ctx->current_module.handle, ctx->orc_threadsafe_ctx);
-
-        ctx->created_module_count += 1;
-        ctx->should_create_module = false;
-    }
+/**
+ * @brief Prints an ORC error to standard error and releases its message.
+ * @param[in] ctx User data supplied by ORC.
+ * @param[in] err Owned error. This call consumes it.
+ */
+static void jit_error_report(void* ctx, LLVMErrorRef err) {
+    (void)ctx;
+    char* message = LLVMGetErrorMessage(err);
+    fprintf(stderr, "JIT Error Report: %s\n", message);
+    LLVMDisposeErrorMessage(message);
 }
 
 /**
- * @brief ORC error callback used by execution session.
- * @param ctx User callback context (unused).
- * @param err LLVM error object.
+ * @brief Starts an ORC session for native code execution.
+ * @ingroup JIT
+ * @param[out] ctx Storage for a new JIT session.
+ * @details On failure, this function prints an error and leaves @c ctx->jit
+ * set to NULL. Use @ref jit_free to release the session.
  */
-void jit_error_report(void* ctx, LLVMErrorRef err) {
-    (void)ctx;
-    printf("JIT Error Report: %s\n", LLVMGetErrorMessage(err));
-}
-
-/** @brief Creates LLVM and ORC state for native code execution. */
 void jit_init(JITContext* ctx) {
     memset(ctx, 0, sizeof(JITContext));
 
@@ -47,18 +37,9 @@ void jit_init(JITContext* ctx) {
     LLVMInitializeNativeAsmPrinter();
     LLVMInitializeNativeAsmParser();
 
-    ctx->ctx = LLVMContextCreate();
-    ctx->orc_threadsafe_ctx = LLVMOrcCreateNewThreadSafeContextFromLLVMContext(ctx->ctx);
-
-    LLVMOrcLLJITBuilderRef jit_builder = LLVMOrcCreateLLJITBuilder();
-    // No options to specify for jit_builder as of yet.
-    // Seems to allow changing target machine spec or linking layer neither of which
-    //  we need to change from default.
-
     LLVMErrorRef err = LLVMOrcCreateLLJIT(&ctx->jit, NULL);
-    LLVMOrcDisposeLLJITBuilder(jit_builder);
     if (err) {
-        fprintf(stderr, "JIT Engine could not be initialized\n");
+        jit_error_report(NULL, err);
         return;
     }
 
@@ -66,55 +47,87 @@ void jit_init(JITContext* ctx) {
     LLVMOrcExecutionSessionSetErrorReporter(session, jit_error_report, NULL);
 
     ctx->jit_dylib = LLVMOrcLLJITGetMainJITDylib(ctx->jit);
-    ctx->should_create_module = true;
 }
 
-/** @brief Adds the example print functions to the current module. */
-void jit_add_dummy_functions(JITContext* ctx) {
-    jit_verify_module_mutable(ctx);
-    LLVMModuleRef module = ctx->current_module.handle;
+/**
+ * @brief Verifies a module and transfers it to the JIT session.
+ * @ingroup JIT
+ * @param[in] ctx Session initialized by @ref jit_init.
+ * @param[in,out] module Address of the caller's owned module. This call consumes
+ *                       the module and clears @c *module on success or failure.
+ *                       Borrowed IR handles expire at this point.
+ * @return @c LLVMErrorSuccess or an error owned by the caller.
+ * @details Consume an error with @c LLVMConsumeError, or get its message with
+ * @c LLVMGetErrorMessage and release the message with @c LLVMDisposeErrorMessage.
+ *
+ * @par Example
+ * The caller owns @c input, a @c Module* with an @c entry function of type
+ * @c VoidFunc. See @ref module_ir for how to build that function.
+ * @code{.c}
+ * JITContext jit;
+ * jit_init(&jit);
+ * LLVMErrorRef error = jit_submit_module(&jit, &input);
+ * if (error != LLVMErrorSuccess) {
+ *     char* message = LLVMGetErrorMessage(error);
+ *     fprintf(stderr, "%s\n", message);
+ *     LLVMDisposeErrorMessage(message);
+ * } else {
+ *     VoidFunc* entry = jit_lookup_function(&jit, "entry");
+ *     if (entry != NULL) {
+ *         entry();
+ *     }
+ * }
+ * jit_free(&jit);
+ * @endcode
+ */
+LLVMErrorRef jit_submit_module(JITContext* ctx, Module** module) {
+    Module* owned = *module;
+    *module = NULL;
+    if (owned == NULL) {
+        return LLVMCreateStringError("No module to submit");
+    }
 
-    LLVMBuilderRef builder = LLVMCreateBuilderInContext(ctx->ctx);
+    LLVMErrorRef error = ctx->jit == NULL ? LLVMCreateStringError("The JIT session is unavailable")
+                                          : module_verify(owned);
+    if (error != LLVMErrorSuccess) {
+        module_dispose(owned);
+        return error;
+    }
 
-    // Add printf
-    LLVMTypeRef printf_args[] = {LLVMPointerType(LLVMInt8TypeInContext(ctx->ctx), 0)};
-    LLVMTypeRef printf_type = LLVMFunctionType(LLVMInt32TypeInContext(ctx->ctx), printf_args, 1, 1);
-    LLVMValueRef printf_fn = LLVMAddFunction(module, "printf", printf_type);
-
-    // Add simple printnum function
-    LLVMTypeRef printnum_arg_types[] = {LLVMInt32TypeInContext(ctx->ctx)};
-    LLVMTypeRef printnum_ret_type = LLVMVoidTypeInContext(ctx->ctx);
-    LLVMTypeRef printnum_func_type = LLVMFunctionType(printnum_ret_type, printnum_arg_types, 1, 0);
-    LLVMValueRef printnum = LLVMAddFunction(module, "printnum", printnum_func_type);
-
-    // Add entry BB
-    LLVMBasicBlockRef entry = LLVMAppendBasicBlockInContext(ctx->ctx, printnum, "entry");
-    LLVMPositionBuilderAtEnd(builder, entry);
-
-    // Printf call
-    LLVMValueRef printf_call_fmtstr = LLVMBuildGlobalStringPtr(builder, "Hello %d\n", "str");
-    LLVMValueRef printf_call_args[] = {printf_call_fmtstr, LLVMGetParam(printnum, 0)};
-    LLVMBuildCall2(builder, printf_type, printf_fn, printf_call_args, 2, "printf_call");
-    LLVMBuildRetVoid(builder);
-
-    LLVMDisposeBuilder(builder);
+    LLVMModuleRef ir = module_take_ir(owned);
+    LLVMOrcThreadSafeContextRef context =
+        LLVMOrcCreateNewThreadSafeContextFromLLVMContext(LLVMGetModuleContext(ir));
+    LLVMOrcThreadSafeModuleRef submitted = LLVMOrcCreateNewThreadSafeModule(ir, context);
+    LLVMOrcDisposeThreadSafeContext(context);
+    return LLVMOrcLLJITAddLLVMIRModule(ctx->jit, ctx->jit_dylib, submitted);
 }
 
-/** @brief Submits the current module and prepares the next module. */
-void jit_bake(JITContext* ctx) {
-    LLVMOrcLLJITAddLLVMIRModule(ctx->jit, ctx->jit_dylib, ctx->current_module.threadsafe_handle);
-    ctx->should_create_module = true;
-}
-
-/** @brief Looks up a function in the compiled JIT modules. */
+/**
+ * @brief Gets a callable function by its symbol name.
+ * @ingroup JIT
+ * @param[in] ctx Active JIT session.
+ * @param[in] function_name Name of a function with no arguments or return value.
+ * @return The function address, or NULL if lookup fails. The address is valid
+ *         until @ref jit_free releases the session.
+ */
 VoidFunc* jit_lookup_function(JITContext* ctx, char* function_name) {
     LLVMOrcJITTargetAddress ret = 0;
     LLVMOrcLLJITLookup(ctx->jit, &ret, function_name);
     return (VoidFunc*)ret;
 }
 
-/** @brief Releases the ORC engine and its thread-safe context. */
+/**
+ * @brief Releases the ORC session and the code it owns.
+ * @ingroup JIT
+ * @param[in,out] ctx Session initialized by @ref jit_init.
+ */
 void jit_free(JITContext* ctx) {
-    LLVMOrcDisposeLLJIT(ctx->jit);
-    LLVMOrcDisposeThreadSafeContext(ctx->orc_threadsafe_ctx);
+    if (ctx->jit != NULL) {
+        LLVMErrorRef error = LLVMOrcDisposeLLJIT(ctx->jit);
+        if (error != LLVMErrorSuccess) {
+            jit_error_report(NULL, error);
+        }
+        ctx->jit = NULL;
+        ctx->jit_dylib = NULL;
+    }
 }
